@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ArtikelController as AdminArtikelController;
 use App\Http\Controllers\Admin\FeedbackArtikelController as AdminFeedbackArtikelController;
+use App\Http\Controllers\Admin\FaqController as AdminFaqController;
 use App\Http\Controllers\Admin\KategoriArtikelController as AdminKategoriArtikelController;
 use App\Http\Controllers\Admin\GlosariumKbgController as AdminGlosariumKbgController;
 use App\Http\Controllers\Admin\HalamanInformasiController as AdminHalamanInformasiController;
@@ -12,9 +13,12 @@ use App\Http\Controllers\ArtikelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FeedbackArtikelController;
+use App\Http\Controllers\FaqController;
 use App\Http\Controllers\GlosariumController;
 use App\Http\Controllers\HalamanInformasiPublikController;
 use App\Http\Controllers\InstansiBantuanController;
+use App\Http\Controllers\KontakBantuanController;
+use App\Http\Controllers\LayananBantuanController;
 use App\Http\Controllers\KegiatanEdukasiController;
 use App\Http\Controllers\KonselorProfilController;
 use App\Http\Controllers\LaporanKasusController;
@@ -113,6 +117,7 @@ Route::middleware(['auth', 'pelapor'])->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::get('/instansi-bantuan', [InstansiBantuanController::class, 'publicDirectory'])->name('instansi.publik');
+Route::get('/instansi-bantuan/{instansi}', [InstansiBantuanController::class, 'publicShow'])->name('instansi.publik.show');
 
 /*
 |--------------------------------------------------------------------------
@@ -130,6 +135,19 @@ Route::middleware(['auth', 'admin.kasus'])->controller(InstansiBantuanController
     Route::get('/instansi/{instansi}/edit', 'edit')->name('instansi.edit');
     Route::put('/instansi/{instansi}', 'update')->name('instansi.update');
     Route::delete('/instansi/{instansi}', 'destroy')->name('instansi.destroy');
+});
+
+/*
+|--------------------------------------------------------------------------
+| PBI-08: Layanan & Kontak Bantuan (Root routes, nested under instansi)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'admin.kasus'])->prefix('instansi/{instansi}')->name('instansi.')->group(function () {
+    Route::resource('layanan', LayananBantuanController::class)
+        ->parameters(['layanan' => 'layanan']);
+
+    Route::resource('kontak', KontakBantuanController::class)
+        ->parameters(['kontak' => 'kontak']);
 });
 
 /*
@@ -178,6 +196,19 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
 
     /*
     |--------------------------------------------------------------------------
+    | PBI-08: Layanan & Kontak Bantuan (nested under instansi)
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('instansi/{instansi}')->name('instansi.')->group(function () {
+        Route::resource('layanan', LayananBantuanController::class)
+            ->parameters(['layanan' => 'layanan']);
+
+        Route::resource('kontak', KontakBantuanController::class)
+            ->parameters(['kontak' => 'kontak']);
+    });
+
+    /*
+    |--------------------------------------------------------------------------
     | PBI-01: Manajemen Halaman Informasi Statis (Admin Kasus)
     |--------------------------------------------------------------------------
     */
@@ -200,6 +231,14 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
     */
     Route::resource('pengumuman', AdminPengumumanController::class)
         ->parameters(['pengumuman' => 'pengumuman']);
+
+    /*
+    |--------------------------------------------------------------------------
+    | PBI-09: Manajemen FAQ / Pusat Bantuan (Admin Kasus)
+    |--------------------------------------------------------------------------
+    */
+    Route::resource('faq', AdminFaqController::class)
+        ->parameters(['faq' => 'faq']);
 });
 
 /*
@@ -290,3 +329,10 @@ Route::controller(PengumumanPublikController::class)->prefix('pengumuman')->name
     Route::get('/', 'index')->name('index');
     Route::get('/{pengumuman}', 'show')->name('show');
 });
+
+/*
+|--------------------------------------------------------------------------
+| PBI-09: Pusat Bantuan / FAQ (Publik, tanpa login)
+|--------------------------------------------------------------------------
+*/
+Route::get('/pusat-bantuan', [FaqController::class, 'index'])->name('faq.index');
