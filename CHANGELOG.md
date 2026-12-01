@@ -1,6 +1,6 @@
 # Changelog - RuangAman
 
-Semua perubahan tercatat dalam format standar changelog.
+Semua perubahan tercatat dalam format standar changelog
 
 ---
 
@@ -173,3 +173,35 @@ Ringkasan penutupan **PKBC Sprint 1** (11 dari 11 issue Done di Jira). Rincian h
 - `skills-lock.json`: Mengonsolidasikan metadata skill project.
 
 ### Dihapus / Dirapikan (Cleaned / Removed)
+
+## [PKBC-22: PBI-14 Manajemen Jadwal Konseling] - 2026-12-01
+
+### Ditambahkan (Added)
+- **Model & Relasi**:
+  - `app/Models/JadwalKonseling.php`: Model Eloquent tabel `jadwal_konseling` (PK `jadwal_id`) dengan konstanta status (`tersedia`, `dipesan`, `selesai`, `dibatalkan`), metode (`online`, `offline`), relasi `konselor()` dan `pelapor()`, scope `tersedia()`, `mendatang()`, dan `aktifUntukKatalog()`, serta helper `bisaDipesan()`, `bisaDibatalkanPelapor()`, `bisaDibatalkanPetugas()`, `bisaDiselesaikan()`, `bisaDihapusPermanen()`, dan `namaPemesan()` (menampilkan alias pelapor tanpa email).
+- **Otorisasi & Keamanan**:
+  - `app/Policies/JadwalKonselingPolicy.php`: Kebijakan otorisasi untuk pengelolaan slot oleh Admin Kasus (seluruh slot) dan Konselor (hanya slot miliknya sendiri), serta penelusuran katalog, pemesanan, dan pembatalan janji oleh Pelapor (peran tidak berhak mendapat `403 Forbidden`).
+- **Form Request & Validasi (Bahasa Indonesia)**:
+  - `app/Http/Requests/JadwalKonselingRequest.php`, `StoreJadwalKonselingRequest.php`, `UpdateJadwalKonselingRequest.php`: Normalisasi format jam (`H:i:00`), validasi `waktu_selesai` lebih lambat dari `waktu_mulai`, keunikan kombinasi `(konselor_id, tanggal, waktu_mulai)`, penolakan pembukaan slot untuk konselor berstatus `cuti`/`nonaktif`, serta penguncian `konselor_id` otomatis ke profil konselor yang login pada rute konselor.
+- **Service Layer**:
+  - `app/Services/JadwalKonselingService.php`: Pengelolaan slot dalam `DB::transaction()` + `lockForUpdate()` meliputi `buatSlot()`, `perbaruiSlot()`, `pesanSlot()` (anti *double-booking* & pencegahan bentrok waktu pelapor), `batalkanPemesananOlehPelapor()` (mengembalikan slot ke status `tersedia`), `batalkanSlotOlehPetugas()`, `tandaiSelesai()`, dan `hapusPermanen()` (proteksi hapus bila slot sudah dipesan atau memiliki `sesi_konseling`).
+- **Controller**:
+  - `app/Http/Controllers/Admin/JadwalKonselingController.php`: CRUD penuh seluruh slot konselor, filter/pencarian, aksi `batalkan`, `selesai`, dan hapus terkendali.
+  - `app/Http/Controllers/Konselor/JadwalKonselingController.php`: CRUD slot mandiri khusus milik konselor yang sedang login.
+  - `app/Http/Controllers/KonselingController.php`: Katalog pemesanan jadwal (`index`), pemesanan slot (`pesan`), daftar `jadwalSaya`, dan pembatalan janji oleh Pelapor (`batalkan`).
+- **Database Seeder**:
+  - `database/seeders/JadwalKonselingSeeder.php`: Seeder mandiri dan idempoten untuk data demo slot jadwal konseling online/offline (dijalankan terpisah agar uji PBI-13 tetap konsisten).
+- **Antarmuka Pengguna (Blade Views)**:
+  - `resources/views/admin/jadwal-konseling/*` (`index`, `create`, `edit`, `show`, `_form`): Halaman manajemen jadwal konseling untuk Admin Kasus.
+  - `resources/views/konselor/jadwal/*` (`index`, `create`, `edit`, `show`, `_form`): Halaman manajemen jadwal mandiri untuk Konselor.
+  - `resources/views/konseling/index.blade.php` & `jadwal-saya.blade.php`: Katalog pemilihan konselor & slot tersedia (Mockup 4.5.5) serta halaman "Jadwal Konseling Saya" untuk Pelapor.
+- **Pengujian**:
+  - `tests/Feature/Pbi14ManajemenJadwalKonselingTest.php`: Feature test mencakup redirect tamu, RBAC 403 lintas peran, CRUD Admin Kasus & Konselor, isolasi slot antar-konselor, validasi duplikat & rentang jam & status konselor cuti, pemesanan & pencegahan *double-booking*/*overlap* oleh Pelapor, pembatalan janji, proteksi hapus slot terpakai/sesi, dan privasi email.
+
+### Diubah (Changed)
+- `app/Providers/AppServiceProvider.php`: Mendaftarkan `JadwalKonselingPolicy` serta Gate `kelola-jadwal-konseling` dan `pesan-konseling`.
+- `routes/web.php`: Menambahkan rute `admin.jadwal-konseling.*` (Admin Kasus), `konselor.jadwal.*` (Konselor), dan `konseling.*` (Pelapor).
+- `resources/views/layouts/app.blade.php`: Menambahkan tautan navigasi "Jadwal Konseling" (Admin Kasus & Konselor) serta "Pesan Konseling" & "Jadwal Konseling Saya" (Pelapor) pada menu desktop dan drawer mobile.
+
+### Catatan Skema
+- Tidak ada migrasi baru. Struktur tabel `jadwal_konseling` telah tersedia pada `2026_10_29_000013_create_jadwal_konseling_table.php` beserta constraint unik `(konselor_id, tanggal, waktu_mulai)`.
