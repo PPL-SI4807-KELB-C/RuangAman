@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\FaqController as AdminFaqController;
 use App\Http\Controllers\Admin\KategoriArtikelController as AdminKategoriArtikelController;
 use App\Http\Controllers\Admin\GlosariumKbgController as AdminGlosariumKbgController;
 use App\Http\Controllers\Admin\HalamanInformasiController as AdminHalamanInformasiController;
+use App\Http\Controllers\Admin\JadwalKonselingController as AdminJadwalKonselingController;
 use App\Http\Controllers\Admin\KegiatanEdukasiController as AdminKegiatanEdukasiController;
 use App\Http\Controllers\Admin\KonselorController as AdminKonselorController;
 use App\Http\Controllers\Admin\PengumumanController as AdminPengumumanController;
@@ -20,6 +21,8 @@ use App\Http\Controllers\InstansiBantuanController;
 use App\Http\Controllers\KontakBantuanController;
 use App\Http\Controllers\LayananBantuanController;
 use App\Http\Controllers\KegiatanEdukasiController;
+use App\Http\Controllers\KonselingController;
+use App\Http\Controllers\Konselor\JadwalKonselingController as KonselorJadwalKonselingController;
 use App\Http\Controllers\KonselorProfilController;
 use App\Http\Controllers\LaporanKasusController;
 use App\Http\Controllers\LogPenangananController;
@@ -175,6 +178,20 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
     Route::resource('konselor', AdminKonselorController::class)
         ->parameters(['konselor' => 'konselor']);
 
+    /*
+    |--------------------------------------------------------------------------
+    | PBI-14: Manajemen Jadwal Konseling (Admin Kasus)
+    |--------------------------------------------------------------------------
+    */
+    Route::resource('jadwal-konseling', AdminJadwalKonselingController::class)
+        ->parameters(['jadwal-konseling' => 'jadwalKonseling']);
+
+    Route::patch('jadwal-konseling/{jadwalKonseling}/batalkan', [AdminJadwalKonselingController::class, 'batalkan'])
+        ->name('jadwal-konseling.batalkan');
+
+    Route::patch('jadwal-konseling/{jadwalKonseling}/selesai', [AdminJadwalKonselingController::class, 'selesai'])
+        ->name('jadwal-konseling.selesai');
+
     Route::resource('artikel', AdminArtikelController::class)
         ->parameters(['artikel' => 'artikel']);
 
@@ -243,12 +260,33 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
 
 /*
 |--------------------------------------------------------------------------
-| PBI-13: Profil Mandiri Konselor
+| PBI-13 & PBI-14: Profil Mandiri & Manajemen Jadwal Konselor
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'konselor'])->prefix('konselor')->name('konselor.')->group(function () {
     Route::get('/profil', [KonselorProfilController::class, 'edit'])->name('profil.edit');
     Route::put('/profil', [KonselorProfilController::class, 'update'])->name('profil.update');
+
+    Route::resource('jadwal', KonselorJadwalKonselingController::class)
+        ->parameters(['jadwal' => 'jadwalKonseling']);
+
+    Route::patch('jadwal/{jadwalKonseling}/batalkan', [KonselorJadwalKonselingController::class, 'batalkan'])
+        ->name('jadwal.batalkan');
+
+    Route::patch('jadwal/{jadwalKonseling}/selesai', [KonselorJadwalKonselingController::class, 'selesai'])
+        ->name('jadwal.selesai');
+});
+
+/*
+|--------------------------------------------------------------------------
+| PBI-14: Katalog & Pemesanan Jadwal Konseling (Pelapor)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'pelapor'])->controller(KonselingController::class)->prefix('konseling')->name('konseling.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/jadwal-saya', 'jadwalSaya')->name('jadwal-saya');
+    Route::post('/{jadwalKonseling}/pesan', 'pesan')->name('pesan');
+    Route::patch('/{jadwalKonseling}/batalkan', 'batalkan')->name('batalkan');
 });
 
 /*

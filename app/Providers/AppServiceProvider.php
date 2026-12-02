@@ -7,6 +7,7 @@ use App\Models\FeedbackArtikel;
 use App\Models\GlosariumKbg;
 use App\Models\KategoriArtikel;
 use App\Models\HalamanInformasi;
+use App\Models\JadwalKonseling;
 use App\Models\KegiatanEdukasi;
 use App\Models\Konselor;
 use App\Models\LaporanKasus;
@@ -21,6 +22,7 @@ use App\Policies\FeedbackArtikelPolicy;
 use App\Policies\GlosariumKbgPolicy;
 use App\Policies\KategoriArtikelPolicy;
 use App\Policies\HalamanInformasiPolicy;
+use App\Policies\JadwalKonselingPolicy;
 use App\Policies\KegiatanEdukasiPolicy;
 use App\Policies\KonselorPolicy;
 use App\Policies\LaporanKasusPolicy;
@@ -51,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         PenangananKasus::class => PenangananKasusPolicy::class,
         LogPenanganan::class => LogPenangananPolicy::class,
         Konselor::class => KonselorPolicy::class,
+        JadwalKonseling::class => JadwalKonselingPolicy::class,
         HalamanInformasi::class => HalamanInformasiPolicy::class,
         GlosariumKbg::class => GlosariumKbgPolicy::class,
         Pengumuman::class => PengumumanPolicy::class,
@@ -88,6 +91,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(KegiatanEdukasi::class, KegiatanEdukasiPolicy::class);
         Gate::policy(PendaftaranKegiatan::class, PendaftaranKegiatanPolicy::class);
         Gate::policy(Konselor::class, KonselorPolicy::class);
+        Gate::policy(JadwalKonseling::class, JadwalKonselingPolicy::class);
 
         Gate::define('admin-kasus', fn (User $user) => $user->isAdminKasus());
         Gate::define('konselor', fn (User $user) => $user->isKonselor());
@@ -99,6 +103,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('kelola-log-manual', fn (User $user) => ! $user->isPelapor() && ($user->role?->permissions()->where('nama_permission', 'kelola-log-manual')->exists() ?? false));
         Gate::define('kelola-kegiatan', fn (User $user) => $user->isAdminKasus() || $user->hasPermission('kelola-kegiatan'));
         Gate::define('kelola-konselor', fn (User $user) => $user->isAdminKasus() || $user->hasPermission('kelola-konselor'));
+        Gate::define('kelola-jadwal-konseling', fn (User $user) => $user->isAdminKasus() || ($user->isKonselor() && $user->hasPermission('kelola-jadwal-konseling')));
+        Gate::define('pesan-konseling', fn (User $user) => $user->isPelapor() && $user->hasPermission('pesan-konseling'));
         Gate::define('kelola-halaman-informasi', fn (User $user) => $user->isAdminKasus() || $user->hasPermission('kelola-halaman-informasi'));
         Gate::define('kelola-glosarium', fn (User $user) => $user->isAdminKasus() || $user->hasPermission('kelola-glosarium'));
         Gate::define('kelola-pengumuman', fn (User $user) => $user->isAdminKasus() || $user->hasPermission('kelola-pengumuman'));
