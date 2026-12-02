@@ -73,11 +73,13 @@ class Pbi12ManajemenFeedbackArtikelTest extends TestCase
     public function tamu_diarahkan_ke_login_untuk_fitur_pelapor_dan_admin(): void
     {
         $artikel = $this->buatArtikel();
+        $feedback = $this->buatFeedback(artikel: $artikel);
 
         $this->get(route('feedback-saya.index'))->assertRedirect(route('login'));
         $this->post(route('feedback.store', $artikel), ['isi_feedback' => 'Feedback pengunjung.'])
             ->assertRedirect(route('login'));
         $this->get(route('admin.feedback-artikel.index'))->assertRedirect(route('login'));
+        $this->delete(route('admin.feedback-artikel.destroy', $feedback))->assertRedirect(route('login'));
     }
 
     #[Test]
@@ -90,13 +92,17 @@ class Pbi12ManajemenFeedbackArtikelTest extends TestCase
             $this->actingAs($user);
             $this->get(route('feedback-saya.index'))->assertForbidden();
             $this->post(route('feedback.store', $artikel), ['isi_feedback' => 'Tidak diizinkan.'])->assertForbidden();
+            $this->delete(route('feedback-saya.destroy', $feedback))->assertForbidden();
         }
 
-        $this->actingAs($this->pelapor);
-        $this->get(route('admin.feedback-artikel.index'))->assertForbidden();
-        $this->patch(route('admin.feedback-artikel.moderasi', $feedback), [
-            'status_moderasi' => FeedbackArtikel::STATUS_DISETUJUI,
-        ])->assertForbidden();
+        foreach ([$this->pelapor, $this->konselor] as $user) {
+            $this->actingAs($user);
+            $this->get(route('admin.feedback-artikel.index'))->assertForbidden();
+            $this->patch(route('admin.feedback-artikel.moderasi', $feedback), [
+                'status_moderasi' => FeedbackArtikel::STATUS_DISETUJUI,
+            ])->assertForbidden();
+            $this->delete(route('admin.feedback-artikel.destroy', $feedback))->assertForbidden();
+        }
 
         $this->assertDatabaseHas('feedback_artikel', [
             'feedback_id' => $feedback->feedback_id,
@@ -385,5 +391,41 @@ class Pbi12ManajemenFeedbackArtikelTest extends TestCase
 
         $this->get(route('artikel.show', $artikel))
             ->assertSee('Feedback siap ditampilkan.');
+    }
+
+    #[Test]
+    public function admin_dapat_menghapus_feedback_yang_melanggar(): void
+    {
+        $artikel = $this->buatArtikel();
+
+        $feedback = $this->buatFeedback(
+            status: FeedbackArtikel::STATUS_DISETUJUI,
+            isi: 'Feedback yang melanggar pedoman komunitas.',
+            artikel: $artikel
+        );
+
+        $this->actingAs($this->admin);
+
+        $destroyUrl = route('admin.feedback-artikel.destroy', $feedback);
+
+        $this->get(route('admin.feedback-artikel.index'))
+            ->assertOk()
+            ->assertSee($destroyUrl);
+
+        $this->get(route('admin.feedback-artikel.show', $feedback))
+            ->assertOk()
+            ->assertSee($destroyUrl);
+
+        $this->delete($destroyUrl)
+            ->assertRedirect(route('admin.feedback-artikel.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('feedback_artikel', [
+            'feedback_id' => $feedback->feedback_id,
+        ]);
+
+        $this->get(route('artikel.show', $artikel))
+            ->assertOk()
+            ->assertDontSee('Feedback yang melanggar pedoman komunitas.');
     }
 }

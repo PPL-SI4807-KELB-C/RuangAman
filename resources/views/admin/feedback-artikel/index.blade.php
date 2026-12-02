@@ -69,7 +69,17 @@
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-xs">{{ $feedback->created_at?->translatedFormat('d M Y, H:i') }}</td>
                             <td class="whitespace-nowrap px-6 py-4 text-right">
-                                <a href="{{ route('admin.feedback-artikel.show', $feedback) }}" class="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-surface">Tinjau</a>
+                                <div class="inline-flex items-center gap-1.5">
+                                    <a href="{{ route('admin.feedback-artikel.show', $feedback) }}" class="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-surface">Tinjau</a>
+                                    <button type="button" @click="$dispatch('open-confirm-modal', {{ Js::from([
+                                        'title' => 'Hapus Feedback Artikel',
+                                        'message' => 'Hapus feedback yang melanggar ini secara permanen? Tindakan ini tidak dapat dibatalkan.',
+                                        'action' => route('admin.feedback-artikel.destroy', $feedback),
+                                        'method' => 'DELETE',
+                                        'confirmText' => 'Ya, Hapus Feedback',
+                                        'confirmVariant' => 'danger',
+                                    ]) }})" class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-safety-rose hover:bg-red-100">Hapus</button>
+                                </div>
                             </td>
                         </tr>
                     @empty

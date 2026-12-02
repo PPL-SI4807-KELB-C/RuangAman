@@ -57,7 +57,7 @@ class FeedbackArtikelPolicy
 
     public function delete(User $user, FeedbackArtikel $feedback): bool
     {
-        return $this->dapatMengelolaFeedbackSendiri($user)
-            && $this->pemilikFeedback($user, $feedback);
+        return $this->dapatMemoderasi($user)
+            || ($this->dapatMengelolaFeedbackSendiri($user) && $this->pemilikFeedback($user, $feedback));
     }
 }

@@ -207,6 +207,8 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
         ->name('feedback-artikel.show');
     Route::patch('feedback-artikel/{feedback}/moderasi', [AdminFeedbackArtikelController::class, 'moderate'])
         ->name('feedback-artikel.moderasi');
+    Route::delete('feedback-artikel/{feedback}', [AdminFeedbackArtikelController::class, 'destroy'])
+        ->name('feedback-artikel.destroy');
 
     Route::resource('instansi', InstansiBantuanController::class)
         ->parameters(['instansi' => 'instansi']);

@@ -90,4 +90,15 @@ class FeedbackArtikelController extends Controller
             ->route('admin.feedback-artikel.show', $feedback)
             ->with('success', 'Status moderasi feedback berhasil diperbarui.');
     }
+
+    public function destroy(FeedbackArtikel $feedback): RedirectResponse
+    {
+        $this->authorize('delete', $feedback);
+
+        $feedback->delete();
+
+        return redirect()
+            ->route('admin.feedback-artikel.index')
+            ->with('success', 'Feedback artikel berhasil dihapus.');
+    }
 }

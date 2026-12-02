@@ -10,7 +10,18 @@
         description="Tinjau isi feedback dan tentukan status moderasinya."
         :back="route('admin.feedback-artikel.index')"
         backLabel="Kembali ke Daftar Feedback"
-    />
+    >
+        <x-slot:actions>
+            <button type="button" @click="$dispatch('open-confirm-modal', {{ Js::from([
+                'title' => 'Hapus Feedback Artikel',
+                'message' => 'Hapus feedback yang melanggar ini secara permanen? Tindakan ini tidak dapat dibatalkan.',
+                'action' => route('admin.feedback-artikel.destroy', $feedback),
+                'method' => 'DELETE',
+                'confirmText' => 'Ya, Hapus Feedback',
+                'confirmVariant' => 'danger',
+            ]) }})" class="inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-safety-rose transition hover:bg-red-100">Hapus Feedback</button>
+        </x-slot:actions>
+    </x-page-header>
 
     <x-card>
         <dl class="grid grid-cols-1 gap-5 border-b border-neutral-200/70 pb-6 sm:grid-cols-2">
