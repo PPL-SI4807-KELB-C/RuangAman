@@ -156,31 +156,31 @@
                     </x-card>
                 @else
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        @foreach ($slotTersedia as $slot)
+                        @foreach ($slotTersedia as $jadwal)
                             <div class="flex flex-col justify-between rounded-xl border border-neutral-200/80 bg-white p-5 transition-colors hover:border-brand-600/50">
                                 <div class="space-y-3">
                                     <div class="flex items-start justify-between gap-3">
                                         <div>
                                             <p class="text-xs font-medium uppercase tracking-wider text-neutral-600">
-                                                {{ $slot->tanggal->translatedFormat('l') }}
+                                                {{ $jadwal->tanggal->translatedFormat('l') }}
                                             </p>
                                             <p class="text-base font-bold text-neutral-900">
-                                                {{ $slot->tanggal->translatedFormat('d M Y') }}
+                                                {{ $jadwal->tanggal->translatedFormat('d M Y') }}
                                             </p>
                                         </div>
-                                        <x-badge :variant="$slot->metodeBadgeVariant()">
-                                            {{ $slot->metodeLabel() }}
+                                        <x-badge :variant="$jadwal->metodeBadgeVariant()">
+                                            {{ $jadwal->metodeLabel() }}
                                         </x-badge>
                                     </div>
 
                                     <div class="rounded-lg bg-surface px-3.5 py-2.5 text-xs">
-                                        <p class="font-semibold text-neutral-900">{{ $slot->rentangWaktuLabel() }}</p>
-                                        <p class="mt-1 text-neutral-700">{{ $slot->konselor?->nama ?? '-' }}</p>
-                                        <p class="text-[11px] text-neutral-600">{{ $slot->konselor?->spesialisasi ?? '-' }}</p>
+                                        <p class="font-semibold text-neutral-900">{{ $jadwal->rentangWaktuLabel() }}</p>
+                                        <p class="mt-1 text-neutral-700">{{ $jadwal->konselor?->nama ?? '-' }}</p>
+                                        <p class="text-[11px] text-neutral-600">{{ $jadwal->konselor?->spesialisasi ?? '-' }}</p>
                                     </div>
                                 </div>
 
-                                <form method="POST" action="{{ route('konseling.pesan', $slot) }}" class="mt-4 pt-3 border-t border-neutral-200/70">
+                                <form method="POST" action="{{ route('konseling.pesan', $jadwal) }}" class="mt-4 pt-3 border-t border-neutral-200/70">
                                     @csrf
                                     <x-button type="submit" variant="primary" size="sm" class="w-full">
                                         Pesan Sesi Ini

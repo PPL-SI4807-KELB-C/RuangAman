@@ -312,6 +312,21 @@ class Pbi14ManajemenJadwalKonselingTest extends TestCase
     }
 
     #[Test]
+    public function katalog_slot_tidak_membocorkan_lokasi_atau_data_mentah_jadwal(): void
+    {
+        $this->buatSlot([
+            'konselor_id' => $this->konselorAktif->konselor_id,
+            'tanggal' => now()->addDays(2)->toDateString(),
+            'lokasi_atau_tautan' => 'https://meet.ruangaman.test/rahasia-sebelum-pesan',
+        ]);
+
+        $res = $this->actingAs($this->pelaporUser)->get(route('konseling.index'));
+        $res->assertOk();
+        $res->assertDontSee('rahasia-sebelum-pesan');
+        $res->assertDontSee('"jadwal_id":', false);
+    }
+
+    #[Test]
     public function pelapor_can_book_available_slot_and_second_pelapor_cannot_double_book(): void
     {
         $slot = $this->buatSlot([
