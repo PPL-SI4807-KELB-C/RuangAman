@@ -231,7 +231,6 @@
         @endif
 
         @yield('content')
-        {{ $slot ?? '' }}
     </main>
 
     {{-- Footer (Figma Exact) --}}
