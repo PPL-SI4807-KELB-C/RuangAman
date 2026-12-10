@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Artikel;
 use App\Models\FeedbackArtikel;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 class FeedbackArtikelService
 {
@@ -39,5 +40,36 @@ class FeedbackArtikelService
         $feedback->update(['status_moderasi' => $status]);
 
         return $feedback->refresh();
+    }
+
+    /**
+     * Memperbarui status moderasi beberapa feedback sekaligus.
+     *
+     * @param  list<int>  $feedbackIds
+     */
+    public function moderasiMassal(array $feedbackIds, string $status): int
+    {
+        return DB::transaction(function () use ($feedbackIds, $status): int {
+            return FeedbackArtikel::query()
+                ->whereIn('feedback_id', $feedbackIds)
+                ->update([
+                    'status_moderasi' => $status,
+                    'updated_at' => now(),
+                ]);
+        });
+    }
+
+    /**
+     * Menghapus beberapa feedback sekaligus secara permanen.
+     *
+     * @param  list<int>  $feedbackIds
+     */
+    public function hapusMassal(array $feedbackIds): int
+    {
+        return DB::transaction(function () use ($feedbackIds): int {
+            return FeedbackArtikel::query()
+                ->whereIn('feedback_id', $feedbackIds)
+                ->delete();
+        });
     }
 }

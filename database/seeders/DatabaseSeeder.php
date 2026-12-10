@@ -81,17 +81,6 @@ class DatabaseSeeder extends Seeder
         'Ditolak' => 'Laporan tidak valid atau tidak dapat diproses.',
     ];
 
-    /**
-     * @var list<string>
-     */
-    private const KATEGORI_ARTIKEL = [
-        'Umum',
-        'Pencegahan',
-        'Pemulihan',
-        'Hukum dan Hak Korban',
-        'Kesehatan Mental',
-    ];
-
     public function run(): void
     {
         $roles = $this->seedRoles();
@@ -164,12 +153,7 @@ class DatabaseSeeder extends Seeder
 
     private function seedKategoriArtikel(): void
     {
-        foreach (self::KATEGORI_ARTIKEL as $namaKategori) {
-            DB::table('kategori_artikel')->updateOrInsert(
-                ['nama_kategori' => $namaKategori],
-                ['deskripsi' => null, 'created_at' => now(), 'updated_at' => now()]
-            );
-        }
+        $this->call(KategoriArtikelSeeder::class);
     }
 
     /**

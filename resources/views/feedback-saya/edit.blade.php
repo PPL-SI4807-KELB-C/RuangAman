@@ -5,7 +5,7 @@
 @section('content')
 <div class="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
     <x-page-header
-        eyebrow="PBI-12 · Niky"
+        eyebrow="Kontribusi Pembaca"
         title="Ubah Feedback Artikel"
         description="Perbarui tanggapan Anda. Setelah disimpan, feedback akan kembali menunggu moderasi."
         :back="route('feedback-saya.index')"

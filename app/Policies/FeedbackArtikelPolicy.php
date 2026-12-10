@@ -38,6 +38,16 @@ class FeedbackArtikelPolicy
         return $this->dapatMemoderasi($user);
     }
 
+    public function moderateAny(User $user): bool
+    {
+        return $this->dapatMemoderasi($user);
+    }
+
+    public function deleteAny(User $user): bool
+    {
+        return $this->dapatMemoderasi($user);
+    }
+
     public function viewAnyOwn(User $user): bool
     {
         return $this->dapatMengelolaFeedbackSendiri($user);

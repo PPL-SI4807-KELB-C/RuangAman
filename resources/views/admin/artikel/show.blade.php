@@ -6,7 +6,7 @@
 <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="max-w-3xl">
-            <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">PBI-10 · Niky</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">Tata Kelola Konten</p>
             <div class="mt-2 flex flex-wrap items-center gap-2">
                 <x-badge :variant="$artikel->statusBadgeVariant()">{{ $artikel->statusLabel() }}</x-badge>
                 <x-badge variant="brand">{{ $artikel->kategori?->nama_kategori ?? 'Tanpa kategori' }}</x-badge>

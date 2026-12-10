@@ -66,7 +66,7 @@ class FeedbackArtikel extends Model
     /**
      * Nama tampilan aman untuk feedback publik tanpa mengungkap email akun.
      */
-    public function namaPengaruhAman(): string
+    public function namaPengirimAman(): string
     {
         $alias = $this->user?->profilPelapor?->alias ?: $this->user?->nama_tampilan;
 
