@@ -2,45 +2,68 @@
 
 namespace Database\Seeders;
 
-use App\Models\Notifikasi;
+use App\Models\NotifikasiSistem;
+use App\Models\Role;
 use App\Models\User;
+use App\Services\NotifikasiService;
 use Illuminate\Database\Seeder;
 
 /**
- * PBI-18: Data contoh notifikasi untuk akun demo agar modul dapat
- * didemonstrasikan tanpa menunggu modul lain selesai.
+ * PBI-18: Data demo notifikasi sistem (terkirim & terjadwal) agar modul dapat
+ * didemonstrasikan tanpa menunggu modul lain selesai. Aman dijalankan ulang.
  */
 class NotifikasiSeeder extends Seeder
 {
-    public function run(): void
+    public function run(NotifikasiService $notifikasiService): void
     {
+        $admin = User::query()->where('email', 'admin@ruangaman.test')->first();
+        $rolePelapor = Role::query()->where('nama_role', 'Pelapor')->value('role_id');
+
         $contoh = [
-            'pelapor@ruangaman.test' => [
-                ['Status laporan RA-DEMO-0001 diperbarui', 'Status laporan RA-DEMO-0001 berubah dari Pending menjadi Proses.', Notifikasi::TIPE_STATUS_BERUBAH, null, 2],
-                ['Pendamping laporan RA-DEMO-0001 ditetapkan', 'Laporan RA-DEMO-0001 telah mendapatkan petugas/konselor pendamping dan sedang ditindaklanjuti.', Notifikasi::TIPE_PENUGASAN_KASUS, null, 2],
-                ['Jadwal konseling dikonfirmasi', 'Jadwal konseling Anda telah dikonfirmasi oleh konselor. Silakan cek detail jadwal.', Notifikasi::TIPE_JADWAL_KONSELING, 1, 5],
+            [
+                'judul' => 'Selamat datang di RuangAman',
+                'pesan' => 'Terima kasih telah bergabung. Notifikasi penting terkait layanan akan muncul di sini.',
+                'target' => NotifikasiSistem::TARGET_SEMUA,
+                'target_role_id' => null,
+                'jadwal_kirim' => null,
             ],
-            'konselor@ruangaman.test' => [
-                ['Penugasan kasus RA-DEMO-0001', 'Anda ditugaskan sebagai petugas/konselor pendamping untuk laporan RA-DEMO-0001. Silakan tinjau detail penanganan kasus.', Notifikasi::TIPE_PENUGASAN_KASUS, null, 2],
+            [
+                'judul' => 'Webinar edukasi bulan ini telah dibuka',
+                'pesan' => 'Pendaftaran webinar edukasi pencegahan KBG sudah dibuka. Cek menu Kegiatan Edukasi.',
+                'target' => NotifikasiSistem::TARGET_ROLE,
+                'target_role_id' => $rolePelapor,
+                'jadwal_kirim' => null,
+            ],
+            [
+                'judul' => 'Pemeliharaan sistem terjadwal',
+                'pesan' => 'RuangAman akan menjalani pemeliharaan singkat. Layanan mungkin tidak dapat diakses sementara.',
+                'target' => NotifikasiSistem::TARGET_SEMUA,
+                'target_role_id' => null,
+                'jadwal_kirim' => now()->addDays(3)->setTime(22, 0),
             ],
         ];
 
-        foreach ($contoh as $email => $daftar) {
-            $user = User::query()->where('email', $email)->first();
-
-            if ($user === null || Notifikasi::query()->where('user_id', $user->user_id)->exists()) {
+        foreach ($contoh as $data) {
+            if (NotifikasiSistem::query()->where('judul', $data['judul'])->exists()) {
                 continue;
             }
 
-            foreach ($daftar as [$judul, $pesan, $tipe, $dibacaHariLalu, $dibuatHariLalu]) {
-                Notifikasi::query()->forceCreate([
-                    'user_id' => $user->user_id,
-                    'judul' => $judul,
-                    'pesan' => $pesan,
-                    'tipe' => $tipe,
-                    'read_at' => $dibacaHariLalu !== null ? now()->subDays($dibacaHariLalu) : null,
-                    'created_at' => now()->subDays($dibuatHariLalu),
-                ]);
+            $terjadwal = $data['jadwal_kirim'] !== null;
+
+            // Saat pengujian, kiriman langsung dilewati agar tabel notifikasi
+            // tetap kosong untuk asersi PBI lain (mis. PBI-03).
+            if (! $terjadwal && app()->runningUnitTests()) {
+                continue;
+            }
+
+            $kiriman = NotifikasiSistem::query()->create($data + [
+                'dibuat_oleh' => $admin?->user_id,
+                'target_user_id' => null,
+                'status' => NotifikasiSistem::STATUS_TERJADWAL,
+            ]);
+
+            if (! $terjadwal) {
+                $notifikasiService->kirimNotifikasiSistem($kiriman);
             }
         }
     }

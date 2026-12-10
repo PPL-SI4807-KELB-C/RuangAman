@@ -2,14 +2,13 @@
 
 namespace App\Providers;
 
-use App\Models\LaporanKasus;
+use App\Console\Commands\KirimNotifikasiTerjadwal;
 use App\Models\Notifikasi;
-use App\Models\PenangananKasus;
-use App\Models\PendaftaranKegiatan;
-use App\Models\StatusKasus;
+use App\Models\NotifikasiSistem;
 use App\Models\User;
 use App\Policies\NotifikasiPolicy;
-use App\Services\NotifikasiService;
+use App\Policies\NotifikasiSistemPolicy;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -18,8 +17,11 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * PBI-18: Seluruh integrasi Manajemen Notifikasi Sistem dipusatkan di sini
- * (rute, policy, gate, badge navbar, dan pemicu notifikasi otomatis), sehingga
+ * (rute, policy, gate, badge navbar, dan penjadwal kiriman), sehingga
  * kode milik PBI lain tidak perlu diubah.
+ *
+ * Pemicu notifikasi otomatis dari modul lain sengaja belum dipasang; akan
+ * diintegrasikan bersama Tim-2 memakai NotifikasiService::kirim().
  */
 class NotifikasiServiceProvider extends ServiceProvider
 {
@@ -28,7 +30,7 @@ class NotifikasiServiceProvider extends ServiceProvider
         $this->registerRoutes();
         $this->registerAuthorization();
         $this->registerNavbarBadge();
-        $this->registerPemicuOtomatis();
+        $this->registerPenjadwal();
     }
 
     private function registerRoutes(): void
@@ -43,6 +45,7 @@ class NotifikasiServiceProvider extends ServiceProvider
     private function registerAuthorization(): void
     {
         Gate::policy(Notifikasi::class, NotifikasiPolicy::class);
+        Gate::policy(NotifikasiSistem::class, NotifikasiSistemPolicy::class);
         Gate::define('kelola-notifikasi', fn (User $user) => $user->hasPermission('kelola-notifikasi'));
     }
 
@@ -61,101 +64,18 @@ class NotifikasiServiceProvider extends ServiceProvider
     }
 
     /**
-     * Notifikasi dibuat otomatis karena kejadian spesifik (FR-29) dengan
-     * mengamati event Eloquent pada model milik modul lain (hanya-baca).
+     * Kiriman terjadwal diproses tiap menit (php artisan schedule:work).
      */
-    private function registerPemicuOtomatis(): void
+    private function registerPenjadwal(): void
     {
-        // Perubahan status laporan kasus -> pelapor.
-        LaporanKasus::updated(function (LaporanKasus $laporan) {
-            if (! $laporan->wasChanged('status_id')) {
-                return;
-            }
+        if (! $this->app->runningInConsole()) {
+            return;
+        }
 
-            $statusAwal = StatusKasus::query()->whereKey($laporan->getOriginal('status_id'))->value('nama_status') ?? '-';
-            $statusTujuan = StatusKasus::query()->whereKey($laporan->status_id)->value('nama_status') ?? '-';
+        $this->commands([KirimNotifikasiTerjadwal::class]);
 
-            $this->notifikasi()->statusKasusBerubah(
-                $laporan->user_id !== null ? (int) $laporan->user_id : null,
-                (string) $laporan->kode_laporan,
-                $statusAwal,
-                $statusTujuan
-            );
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            $schedule->command('notifikasi:kirim-terjadwal')->everyMinute()->withoutOverlapping();
         });
-
-        // Penugasan kasus baru -> petugas & pelapor.
-        PenangananKasus::created(function (PenangananKasus $penanganan) {
-            $laporan = LaporanKasus::query()->find($penanganan->laporan_id);
-            $kode = $this->kodeLaporan($penanganan, $laporan);
-
-            $this->notifikasi()->kasusDitugaskan($this->idAtauNull($penanganan->petugas_id), $kode);
-            $this->notifikasi()->pendampingDitetapkan($this->idAtauNull($laporan?->user_id), $kode);
-        });
-
-        // Petugas penugasan berganti -> petugas baru & petugas lama.
-        PenangananKasus::updated(function (PenangananKasus $penanganan) {
-            if (! $penanganan->wasChanged('petugas_id')) {
-                return;
-            }
-
-            $kode = $this->kodeLaporan($penanganan);
-
-            $this->notifikasi()->kasusDitugaskan($this->idAtauNull($penanganan->petugas_id), $kode);
-            $this->notifikasi()->penugasanDicabut($this->idAtauNull($penanganan->getOriginal('petugas_id')), $kode);
-        });
-
-        // Penugasan dihapus -> petugas.
-        PenangananKasus::deleted(function (PenangananKasus $penanganan) {
-            $this->notifikasi()->penugasanDicabut($this->idAtauNull($penanganan->petugas_id), $this->kodeLaporan($penanganan));
-        });
-
-        // Pendaftaran kegiatan diterima -> pelapor.
-        PendaftaranKegiatan::created(function (PendaftaranKegiatan $pendaftaran) {
-            if ($pendaftaran->status_pendaftaran === PendaftaranKegiatan::STATUS_AKTIF) {
-                $this->notifikasiKegiatan($pendaftaran, 'Pendaftaran Anda pada kegiatan ":judul" telah diterima. Pantau detailnya di menu Pendaftaran Saya.');
-            }
-        });
-
-        // Pendaftaran diaktifkan kembali / kehadiran diverifikasi -> pelapor.
-        PendaftaranKegiatan::updated(function (PendaftaranKegiatan $pendaftaran) {
-            if (! $pendaftaran->wasChanged('status_pendaftaran')) {
-                return;
-            }
-
-            $pesan = match ($pendaftaran->status_pendaftaran) {
-                PendaftaranKegiatan::STATUS_AKTIF => 'Pendaftaran Anda pada kegiatan ":judul" telah diterima. Pantau detailnya di menu Pendaftaran Saya.',
-                PendaftaranKegiatan::STATUS_HADIR, PendaftaranKegiatan::STATUS_TIDAK_HADIR => 'Kehadiran Anda pada kegiatan ":judul" telah diverifikasi sebagai: '.$pendaftaran->statusLabel().'.',
-                default => null, // Pembatalan oleh pelapor sendiri tidak perlu notifikasi.
-            };
-
-            if ($pesan !== null) {
-                $this->notifikasiKegiatan($pendaftaran, $pesan);
-            }
-        });
-    }
-
-    private function notifikasi(): NotifikasiService
-    {
-        return $this->app->make(NotifikasiService::class);
-    }
-
-    private function notifikasiKegiatan(PendaftaranKegiatan $pendaftaran, string $pesan): void
-    {
-        $judul = (string) ($pendaftaran->kegiatanEdukasi()->value('judul') ?? 'Kegiatan Edukasi');
-
-        $this->notifikasi()->kegiatan((int) $pendaftaran->user_id, $judul, str_replace(':judul', $judul, $pesan));
-    }
-
-    private function kodeLaporan(PenangananKasus $penanganan, ?LaporanKasus $laporan = null): string
-    {
-        $kode = $laporan?->kode_laporan
-            ?? LaporanKasus::query()->whereKey($penanganan->laporan_id)->value('kode_laporan');
-
-        return (string) ($kode ?? "#{$penanganan->laporan_id}");
-    }
-
-    private function idAtauNull(mixed $id): ?int
-    {
-        return $id !== null ? (int) $id : null;
     }
 }

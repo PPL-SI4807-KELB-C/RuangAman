@@ -19,6 +19,8 @@ class Notifikasi extends Model
 
     public const TIPE_KEGIATAN = 'kegiatan_diterima';
 
+    public const TIPE_SISTEM = 'sistem';
+
     /**
      * Label tampilan untuk setiap tipe notifikasi.
      *
@@ -29,6 +31,7 @@ class Notifikasi extends Model
         self::TIPE_PENUGASAN_KASUS => 'Penugasan Kasus',
         self::TIPE_JADWAL_KONSELING => 'Jadwal Konseling',
         self::TIPE_KEGIATAN => 'Kegiatan Edukasi',
+        self::TIPE_SISTEM => 'Notifikasi Sistem',
     ];
 
     /**
@@ -42,6 +45,7 @@ class Notifikasi extends Model
 
     protected $fillable = [
         'user_id',
+        'notifikasi_sistem_id',
         'judul',
         'pesan',
         'tipe',
@@ -62,6 +66,11 @@ class Notifikasi extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public function notifikasiSistem(): BelongsTo
+    {
+        return $this->belongsTo(NotifikasiSistem::class, 'notifikasi_sistem_id', 'notifikasi_sistem_id');
     }
 
     public function scopeMilik(Builder $query, User $user): Builder

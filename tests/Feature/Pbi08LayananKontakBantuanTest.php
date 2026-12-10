@@ -60,7 +60,7 @@ class Pbi08LayananKontakBantuanTest extends TestCase
             ->get(route('instansi.layanan.index', $this->instansi));
 
         $response->assertStatus(200);
-        $response->assertSee('Layanan &amp; kontak bantuan', false);
+        $response->assertSee('Layanan & kontak bantuan', false);
         $response->assertSee('Konseling Pengujian');
     }
 

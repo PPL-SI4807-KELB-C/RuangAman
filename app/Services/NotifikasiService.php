@@ -3,16 +3,21 @@
 namespace App\Services;
 
 use App\Models\Notifikasi;
+use App\Models\NotifikasiSistem;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * PBI-18: Service pembuat notifikasi in-app otomatis untuk kejadian spesifik
- * (perubahan status kasus, penugasan kasus, jadwal konseling, kegiatan).
+ * PBI-18: Service pengiriman notifikasi in-app.
  *
- * Notifikasi TIDAK digunakan untuk menerbitkan pengumuman umum/broadcast (FR-29, FR-31).
+ * - kirim(): satu notifikasi untuk satu user (dipakai juga untuk integrasi kelak).
+ * - kirimNotifikasiSistem(): menyalin notifikasi sistem manual Admin Kasus ke
+ *   setiap penerima sesuai target (1 user, 1 role, atau semua user).
+ * - kirimYangJatuhTempo(): mengirim notifikasi terjadwal yang waktunya sudah tiba.
  */
 class NotifikasiService
 {
@@ -40,110 +45,99 @@ class NotifikasiService
     }
 
     /**
-     * Kejadian: status laporan kasus berubah -> beri tahu pelapor pemilik laporan.
-     */
-    public function statusKasusBerubah(?int $pelaporId, string $kodeLaporan, string $statusAwal, string $statusTujuan, ?string $catatan = null): ?Notifikasi
-    {
-        if ($pelaporId === null) {
-            return null;
-        }
-
-        if ($statusAwal === $statusTujuan) {
-            $judul = "Tindak lanjut laporan {$kodeLaporan}";
-            $pesan = "Tim penanganan meminta tindak lanjut pada laporan {$kodeLaporan}. Status laporan tetap {$statusTujuan}.";
-        } else {
-            $judul = "Status laporan {$kodeLaporan} diperbarui";
-            $pesan = "Status laporan {$kodeLaporan} berubah dari {$statusAwal} menjadi {$statusTujuan}.";
-        }
-
-        if (trim((string) $catatan) !== '') {
-            $pesan .= ' Catatan: '.trim((string) $catatan);
-        }
-
-        return $this->kirim($pelaporId, $judul, $pesan, Notifikasi::TIPE_STATUS_BERUBAH);
-    }
-
-    /**
-     * Kejadian: kasus ditugaskan ke petugas/konselor -> beri tahu petugas.
-     * Pesan hanya memuat kode laporan agar identitas pelapor tetap terlindungi.
-     */
-    public function kasusDitugaskan(?int $petugasId, string $kodeLaporan): ?Notifikasi
-    {
-        if ($petugasId === null) {
-            return null;
-        }
-
-        return $this->kirim(
-            $petugasId,
-            "Penugasan kasus {$kodeLaporan}",
-            "Anda ditugaskan sebagai petugas/konselor pendamping untuk laporan {$kodeLaporan}. Silakan tinjau detail penanganan kasus.",
-            Notifikasi::TIPE_PENUGASAN_KASUS
-        );
-    }
-
-    /**
-     * Kejadian: petugas/konselor dilepas dari penugasan kasus.
-     */
-    public function penugasanDicabut(?int $petugasId, string $kodeLaporan): ?Notifikasi
-    {
-        if ($petugasId === null) {
-            return null;
-        }
-
-        return $this->kirim(
-            $petugasId,
-            "Penugasan kasus {$kodeLaporan} dicabut",
-            "Anda tidak lagi ditugaskan pada laporan {$kodeLaporan}.",
-            Notifikasi::TIPE_PENUGASAN_KASUS
-        );
-    }
-
-    /**
-     * Kejadian: laporan pelapor mendapatkan pendamping -> beri tahu pelapor.
-     */
-    public function pendampingDitetapkan(?int $pelaporId, string $kodeLaporan): ?Notifikasi
-    {
-        if ($pelaporId === null) {
-            return null;
-        }
-
-        return $this->kirim(
-            $pelaporId,
-            "Pendamping laporan {$kodeLaporan} ditetapkan",
-            "Laporan {$kodeLaporan} telah mendapatkan petugas/konselor pendamping dan sedang ditindaklanjuti.",
-            Notifikasi::TIPE_PENUGASAN_KASUS
-        );
-    }
-
-    /**
-     * Kejadian: jadwal konseling dikonfirmasi atau diubah.
+     * Mengirim notifikasi sistem ke semua penerima sesuai target.
+     * Aman dipanggil berulang: kiriman yang sudah terkirim tidak dikirim dua kali.
      *
-     * @param  string  $aksi  contoh: 'dikonfirmasi', 'diubah', 'dibatalkan'
+     * @return int Jumlah penerima.
      */
-    public function jadwalKonseling(int $userId, string $aksi, string $tanggal, string $waktu, ?string $keterangan = null): ?Notifikasi
+    public function kirimNotifikasiSistem(NotifikasiSistem $notifikasiSistem): int
     {
-        $pesan = "Jadwal konseling Anda pada {$tanggal} pukul {$waktu} telah {$aksi}.";
+        $penerima = DB::transaction(function () use ($notifikasiSistem) {
+            /** @var NotifikasiSistem|null $kiriman */
+            $kiriman = NotifikasiSistem::query()
+                ->whereKey($notifikasiSistem->getKey())
+                ->lockForUpdate()
+                ->first();
 
-        if (trim((string) $keterangan) !== '') {
-            $pesan .= ' '.trim((string) $keterangan);
+            if ($kiriman === null || $kiriman->sudahTerkirim()) {
+                return collect();
+            }
+
+            $penerima = $this->queryPenerima($kiriman)->get(['user_id', 'email', 'status']);
+            $sekarang = now();
+
+            foreach ($penerima->chunk(500) as $potongan) {
+                Notifikasi::query()->insert($potongan->map(fn (User $user) => [
+                    'user_id' => $user->user_id,
+                    'notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id,
+                    'judul' => $kiriman->judul,
+                    'pesan' => $kiriman->pesan,
+                    'tipe' => Notifikasi::TIPE_SISTEM,
+                    'read_at' => null,
+                    'created_at' => $sekarang,
+                ])->all());
+            }
+
+            $kiriman->update([
+                'status' => NotifikasiSistem::STATUS_TERKIRIM,
+                'terkirim_at' => $sekarang,
+                'jumlah_penerima' => $penerima->count(),
+            ]);
+
+            return $penerima;
+        });
+
+        $notifikasiSistem->refresh();
+
+        if (config('notifikasi.kirim_email')) {
+            foreach ($penerima as $user) {
+                $this->kirimEmail($user, null);
+            }
         }
 
-        return $this->kirim($userId, "Jadwal konseling {$aksi}", $pesan, Notifikasi::TIPE_JADWAL_KONSELING);
+        return $penerima->count();
     }
 
     /**
-     * Kejadian: pendaftaran kegiatan edukasi diterima / kehadiran diverifikasi.
+     * Mengirim semua notifikasi terjadwal yang waktunya sudah tiba.
+     *
+     * @return int Jumlah kiriman yang diproses.
      */
-    public function kegiatan(int $userId, string $judulKegiatan, string $pesan): ?Notifikasi
+    public function kirimYangJatuhTempo(): int
     {
-        return $this->kirim($userId, "Kegiatan: {$judulKegiatan}", $pesan, Notifikasi::TIPE_KEGIATAN);
+        $jumlah = 0;
+
+        NotifikasiSistem::query()->jatuhTempo()->orderBy('jadwal_kirim')->get()
+            ->each(function (NotifikasiSistem $kiriman) use (&$jumlah) {
+                $this->kirimNotifikasiSistem($kiriman);
+                $jumlah++;
+            });
+
+        return $jumlah;
+    }
+
+    /**
+     * Query user aktif yang menjadi penerima sebuah notifikasi sistem.
+     *
+     * @return Builder<User>
+     */
+    public function queryPenerima(NotifikasiSistem $kiriman): Builder
+    {
+        $query = User::query()->where('status', 'aktif');
+
+        return match ($kiriman->target) {
+            NotifikasiSistem::TARGET_USER => $query->where('user_id', $kiriman->target_user_id),
+            NotifikasiSistem::TARGET_ROLE => $query->where('role_id', $kiriman->target_role_id),
+            NotifikasiSistem::TARGET_SEMUA => $query,
+            default => $query->whereRaw('1 = 0'),
+        };
     }
 
     /**
      * Mengirim email pemberitahuan generik bila diaktifkan. Kegagalan email
      * tidak boleh menggagalkan proses bisnis utama.
      */
-    private function kirimEmail(User $user, Notifikasi $notifikasi): void
+    private function kirimEmail(User $user, ?Notifikasi $notifikasi): void
     {
         if (! config('notifikasi.kirim_email') || empty($user->email)) {
             return;
@@ -160,7 +154,8 @@ class NotifikasiService
             );
         } catch (Throwable $e) {
             Log::warning('Gagal mengirim email notifikasi.', [
-                'notifikasi_id' => $notifikasi->notifikasi_id,
+                'notifikasi_id' => $notifikasi?->notifikasi_id,
+                'user_id' => $user->user_id,
                 'error' => $e->getMessage(),
             ]);
         }

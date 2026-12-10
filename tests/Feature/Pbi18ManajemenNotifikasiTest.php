@@ -2,17 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Models\KegiatanEdukasi;
-use App\Models\LaporanKasus;
 use App\Models\Notifikasi;
-use App\Models\PenangananKasus;
-use App\Models\PendaftaranKegiatan;
-use App\Models\StatusKasus;
+use App\Models\NotifikasiSistem;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\NotifikasiService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -49,24 +46,6 @@ class Pbi18ManajemenNotifikasiTest extends TestCase
             'pesan' => 'Status laporan RA-TEST berubah dari Pending menjadi Proses.',
             'tipe' => Notifikasi::TIPE_STATUS_BERUBAH,
         ], $atribut));
-    }
-
-    private function buatLaporan(string $kode = 'RA-TEST-0001'): int
-    {
-        return (int) DB::table('laporan_kasus')->insertGetId([
-            'user_id' => $this->pelapor->user_id,
-            'status_id' => StatusKasus::where('nama_status', 'Pending')->value('status_id'),
-            'kode_laporan' => $kode,
-            'judul' => 'Laporan uji',
-            'kategori_kekerasan' => 'Psikis',
-            'lokasi_kejadian' => 'Kampus',
-            'kronologi' => 'Kronologi uji.',
-            'waktu_kejadian' => now()->subDay(),
-            'tingkat_urgensi' => 'sedang',
-            'mode_anonim' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
     }
 
     // ---------------------------------------------------------------
@@ -212,149 +191,269 @@ class Pbi18ManajemenNotifikasiTest extends TestCase
     }
 
     // ---------------------------------------------------------------
-    // Create otomatis karena kejadian spesifik
+    // Notifikasi Sistem manual oleh Admin Kasus (Create/Update/Delete)
     // ---------------------------------------------------------------
 
-    public function test_perubahan_status_kasus_membuat_notifikasi_untuk_pelapor(): void
+    private function dataForm(array $atribut = []): array
     {
-        $laporan = LaporanKasus::findOrFail($this->buatLaporan('RA-TEST-0101'));
-
-        $laporan->update(['status_id' => StatusKasus::where('nama_status', 'Proses')->value('status_id')]);
-
-        $this->assertDatabaseHas('notifikasi', [
-            'user_id' => $this->pelapor->user_id,
-            'tipe' => Notifikasi::TIPE_STATUS_BERUBAH,
-            'judul' => 'Status laporan RA-TEST-0101 diperbarui',
-            'pesan' => 'Status laporan RA-TEST-0101 berubah dari Pending menjadi Proses.',
-        ]);
+        return array_merge([
+            'judul' => 'Pemeliharaan sistem',
+            'pesan' => 'Layanan akan dipelihara malam ini.',
+            'target' => NotifikasiSistem::TARGET_SEMUA,
+            'waktu_kirim' => 'sekarang',
+        ], $atribut);
     }
 
-    public function test_perubahan_kolom_lain_laporan_tidak_membuat_notifikasi(): void
+    private function buatTerjadwal(array $atribut = []): NotifikasiSistem
     {
-        LaporanKasus::findOrFail($this->buatLaporan('RA-TEST-0102'))->update(['judul' => 'Judul baru']);
+        return NotifikasiSistem::create(array_merge([
+            'dibuat_oleh' => $this->admin->user_id,
+            'judul' => 'Kiriman terjadwal',
+            'pesan' => 'Pesan terjadwal untuk semua pengguna.',
+            'target' => NotifikasiSistem::TARGET_SEMUA,
+            'status' => NotifikasiSistem::STATUS_TERJADWAL,
+            'jadwal_kirim' => now()->addDay(),
+        ], $atribut));
+    }
 
+    private function jumlahUserAktif(): int
+    {
+        return User::where('status', 'aktif')->count();
+    }
+
+    public function test_admin_dapat_membuka_halaman_kelola_notifikasi_sistem(): void
+    {
+        $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.index'))
+            ->assertOk()->assertSee('Notifikasi Sistem');
+        $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.create'))
+            ->assertOk()->assertSee('Buat Notifikasi Sistem');
+    }
+
+    public function test_admin_mengirim_notifikasi_ke_satu_pengguna(): void
+    {
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'target' => NotifikasiSistem::TARGET_USER,
+            'target_user_id' => $this->pelapor->user_id,
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+
+        $kiriman = NotifikasiSistem::where('judul', 'Pemeliharaan sistem')->firstOrFail();
+        $this->assertTrue($kiriman->sudahTerkirim());
+        $this->assertSame(1, $kiriman->jumlah_penerima);
+        $this->assertDatabaseHas('notifikasi', [
+            'user_id' => $this->pelapor->user_id,
+            'notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id,
+            'tipe' => Notifikasi::TIPE_SISTEM,
+        ]);
+        $this->assertSame(1, Notifikasi::count());
+    }
+
+    public function test_admin_mengirim_notifikasi_ke_satu_role(): void
+    {
+        $roleKonselor = Role::where('nama_role', 'Konselor')->value('role_id');
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'target' => NotifikasiSistem::TARGET_ROLE,
+            'target_role_id' => $roleKonselor,
+        ]))->assertSessionHasNoErrors();
+
+        $penerima = Notifikasi::pluck('user_id')->map(fn ($id) => (int) $id)->all();
+        $this->assertContains((int) $this->konselor->user_id, $penerima);
+        $this->assertNotContains((int) $this->pelapor->user_id, $penerima);
+        $this->assertNotContains((int) $this->admin->user_id, $penerima);
+        $this->assertSame(User::where('role_id', $roleKonselor)->where('status', 'aktif')->count(), count($penerima));
+    }
+
+    public function test_admin_mengirim_notifikasi_ke_semua_pengguna_aktif(): void
+    {
+        $nonaktif = User::factory()->create(['role_id' => $this->pelapor->role_id, 'status' => 'nonaktif']);
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($this->jumlahUserAktif(), Notifikasi::count());
+        $this->assertDatabaseMissing('notifikasi', ['user_id' => $nonaktif->user_id]);
+        $this->actingAs($this->pelapor)->get(route('notifikasi.index'))->assertSee('Pemeliharaan sistem');
+    }
+
+    public function test_notifikasi_terjadwal_belum_terkirim_sampai_waktunya(): void
+    {
+        $jadwal = now()->addHours(2)->startOfMinute();
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'waktu_kirim' => 'terjadwal',
+            'jadwal_kirim' => $jadwal->format('Y-m-d\TH:i'),
+        ]))->assertSessionHasNoErrors();
+
+        $kiriman = NotifikasiSistem::where('judul', 'Pemeliharaan sistem')->firstOrFail();
+        $this->assertSame(NotifikasiSistem::STATUS_TERJADWAL, $kiriman->status);
+        $this->assertSame(0, Notifikasi::count());
+
+        Artisan::call('notifikasi:kirim-terjadwal');
+        $this->assertSame(0, Notifikasi::count());
+
+        $this->travelTo($jadwal->copy()->addMinute());
+        Artisan::call('notifikasi:kirim-terjadwal');
+
+        $this->assertTrue($kiriman->fresh()->sudahTerkirim());
+        $this->assertSame($this->jumlahUserAktif(), Notifikasi::count());
+
+        // Dijalankan ulang tidak mengirim dua kali.
+        Artisan::call('notifikasi:kirim-terjadwal');
+        $this->assertSame($this->jumlahUserAktif(), Notifikasi::count());
+    }
+
+    public function test_admin_dapat_mengubah_notifikasi_terjadwal(): void
+    {
+        $kiriman = $this->buatTerjadwal();
+
+        $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.edit', $kiriman))->assertOk();
+
+        $this->actingAs($this->admin)->put(route('admin.notifikasi-sistem.update', $kiriman), $this->dataForm([
+            'judul' => 'Judul diperbarui',
+            'target' => NotifikasiSistem::TARGET_USER,
+            'target_user_id' => $this->konselor->user_id,
+            'waktu_kirim' => 'terjadwal',
+            'jadwal_kirim' => now()->addDays(2)->format('Y-m-d\TH:i'),
+        ]))->assertSessionHasNoErrors();
+
+        $kiriman->refresh();
+        $this->assertSame('Judul diperbarui', $kiriman->judul);
+        $this->assertSame((int) $this->konselor->user_id, (int) $kiriman->target_user_id);
+        $this->assertSame(NotifikasiSistem::STATUS_TERJADWAL, $kiriman->status);
         $this->assertSame(0, Notifikasi::count());
     }
 
-    public function test_penugasan_kasus_oleh_admin_membuat_notifikasi(): void
+    public function test_admin_dapat_mengirim_notifikasi_terjadwal_lebih_awal(): void
     {
-        $laporanId = $this->buatLaporan('RA-TEST-0202');
-
-        $this->actingAs($this->admin)->post(route('admin.penanganan-kasus.store'), [
-            'laporan_id' => $laporanId,
-            'petugas_id' => $this->konselor->user_id,
-            'tanggal_mulai' => now()->toDateString(),
-            'catatan' => 'Penugasan awal',
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('notifikasi', [
-            'user_id' => $this->konselor->user_id,
-            'tipe' => Notifikasi::TIPE_PENUGASAN_KASUS,
-            'judul' => 'Penugasan kasus RA-TEST-0202',
+        $kiriman = $this->buatTerjadwal([
+            'target' => NotifikasiSistem::TARGET_USER,
+            'target_user_id' => $this->pelapor->user_id,
         ]);
-        $this->assertDatabaseHas('notifikasi', [
-            'user_id' => $this->pelapor->user_id,
-            'tipe' => Notifikasi::TIPE_PENUGASAN_KASUS,
-        ]);
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.kirim', $kiriman))->assertRedirect();
+
+        $this->assertTrue($kiriman->fresh()->sudahTerkirim());
+        $this->assertDatabaseHas('notifikasi', ['user_id' => $this->pelapor->user_id, 'notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id]);
     }
 
-    public function test_pergantian_dan_penghapusan_petugas_membuat_notifikasi(): void
+    public function test_notifikasi_yang_sudah_terkirim_tidak_dapat_diubah(): void
     {
-        $laporanId = $this->buatLaporan('RA-TEST-0203');
-        $penanganan = PenangananKasus::create([
-            'laporan_id' => $laporanId,
-            'petugas_id' => $this->konselor->user_id,
-            'tanggal_mulai' => now()->toDateString(),
-        ]);
-        Notifikasi::query()->delete();
+        $kiriman = $this->buatTerjadwal();
+        app(NotifikasiService::class)->kirimNotifikasiSistem($kiriman);
 
-        $penanganan->update(['petugas_id' => $this->admin->user_id]);
+        $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.edit', $kiriman))->assertForbidden();
+        $this->actingAs($this->admin)->put(route('admin.notifikasi-sistem.update', $kiriman), $this->dataForm(['judul' => 'Diubah']))
+            ->assertForbidden();
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.kirim', $kiriman))->assertForbidden();
 
-        $this->assertDatabaseHas('notifikasi', ['user_id' => $this->admin->user_id, 'judul' => 'Penugasan kasus RA-TEST-0203']);
-        $this->assertDatabaseHas('notifikasi', ['user_id' => $this->konselor->user_id, 'judul' => 'Penugasan kasus RA-TEST-0203 dicabut']);
-
-        $penanganan->delete();
-
-        $this->assertDatabaseHas('notifikasi', ['user_id' => $this->admin->user_id, 'judul' => 'Penugasan kasus RA-TEST-0203 dicabut']);
+        $this->assertSame('Kiriman terjadwal', $kiriman->fresh()->judul);
     }
 
-    public function test_pendaftaran_dan_verifikasi_kegiatan_membuat_notifikasi(): void
+    public function test_admin_dapat_menarik_notifikasi_terkirim_dari_semua_penerima(): void
     {
-        $kegiatan = KegiatanEdukasi::create([
-            'judul' => 'Webinar Uji Notifikasi',
-            'deskripsi' => 'Deskripsi',
-            'narasumber' => 'Narasumber',
-            'tanggal_mulai' => now()->addWeek()->toDateString(),
-            'waktu_mulai' => '09:00',
-            'tanggal_selesai' => now()->addWeek()->toDateString(),
-            'waktu_selesai' => '11:00',
-            'metode' => 'online',
-            'lokasi_atau_tautan' => 'https://contoh.test/webinar',
-            'kuota' => 10,
-            'status' => KegiatanEdukasi::STATUS_TAYANG,
-        ]);
+        $kiriman = $this->buatTerjadwal();
+        app(NotifikasiService::class)->kirimNotifikasiSistem($kiriman);
+        $lain = $this->buatNotifikasi($this->pelapor);
+        $this->assertGreaterThan(1, Notifikasi::count());
 
-        $pendaftaran = PendaftaranKegiatan::create([
-            'kegiatan_id' => $kegiatan->kegiatan_id,
-            'user_id' => $this->pelapor->user_id,
-            'status_pendaftaran' => PendaftaranKegiatan::STATUS_AKTIF,
-        ]);
+        $this->actingAs($this->admin)->delete(route('admin.notifikasi-sistem.destroy', $kiriman))
+            ->assertRedirect(route('admin.notifikasi-sistem.index'));
 
-        $this->assertDatabaseHas('notifikasi', [
-            'user_id' => $this->pelapor->user_id,
-            'tipe' => Notifikasi::TIPE_KEGIATAN,
-            'judul' => 'Kegiatan: Webinar Uji Notifikasi',
-        ]);
-
-        $pendaftaran->update(['status_pendaftaran' => PendaftaranKegiatan::STATUS_HADIR]);
-        $this->assertSame(2, Notifikasi::where('user_id', $this->pelapor->user_id)->count());
-
-        // Pembatalan oleh pelapor sendiri tidak membuat notifikasi.
-        $pendaftaran->update(['status_pendaftaran' => PendaftaranKegiatan::STATUS_DIBATALKAN]);
-        $this->assertSame(2, Notifikasi::where('user_id', $this->pelapor->user_id)->count());
+        $this->assertDatabaseMissing('notifikasi_sistem', ['notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id]);
+        $this->assertDatabaseMissing('notifikasi', ['notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id]);
+        // Notifikasi lain milik penerima tidak ikut terhapus.
+        $this->assertDatabaseHas('notifikasi', ['notifikasi_id' => $lain->notifikasi_id]);
     }
 
-    public function test_pesan_notifikasi_petugas_tidak_memuat_identitas_pelapor(): void
+    public function test_admin_dapat_menghapus_notifikasi_terjadwal(): void
     {
-        $notifikasi = app(NotifikasiService::class)->kasusDitugaskan((int) $this->konselor->user_id, 'RA-TEST-0303');
+        $kiriman = $this->buatTerjadwal();
 
-        $this->assertStringNotContainsString($this->pelapor->nama_tampilan, $notifikasi->pesan);
-        $this->assertStringNotContainsString($this->pelapor->email, $notifikasi->pesan);
+        $this->actingAs($this->admin)->delete(route('admin.notifikasi-sistem.destroy', $kiriman))->assertRedirect();
+
+        $this->assertDatabaseMissing('notifikasi_sistem', ['notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id]);
     }
 
-    public function test_notifikasi_jadwal_konseling_dapat_dibuat(): void
+    public function test_validasi_form_notifikasi_sistem(): void
     {
-        $notifikasi = app(NotifikasiService::class)->jadwalKonseling((int) $this->pelapor->user_id, 'dikonfirmasi', '01 Des 2026', '10:00');
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), [
+            'judul' => '',
+            'pesan' => '',
+            'target' => 'tidak-valid',
+            'waktu_kirim' => 'sekarang',
+        ])->assertSessionHasErrors(['judul', 'pesan', 'target']);
 
-        $this->assertSame(Notifikasi::TIPE_JADWAL_KONSELING, $notifikasi->tipe);
-        $this->assertNull($notifikasi->read_at);
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'target' => NotifikasiSistem::TARGET_USER,
+        ]))->assertSessionHasErrors('target_user_id');
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'target' => NotifikasiSistem::TARGET_ROLE,
+        ]))->assertSessionHasErrors('target_role_id');
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'waktu_kirim' => 'terjadwal',
+            'jadwal_kirim' => now()->subHour()->format('Y-m-d\TH:i'),
+        ]))->assertSessionHasErrors('jadwal_kirim');
+
+        $this->assertSame(0, NotifikasiSistem::where('judul', 'Pemeliharaan sistem')->count());
+    }
+
+    public function test_selain_admin_kasus_tidak_dapat_mengelola_notifikasi_sistem(): void
+    {
+        $kiriman = $this->buatTerjadwal();
+
+        foreach ([$this->pelapor, $this->konselor] as $user) {
+            $this->actingAs($user)->get(route('admin.notifikasi-sistem.index'))->assertForbidden();
+            $this->actingAs($user)->get(route('admin.notifikasi-sistem.create'))->assertForbidden();
+            $this->actingAs($user)->post(route('admin.notifikasi-sistem.store'), $this->dataForm())->assertForbidden();
+            $this->actingAs($user)->get(route('admin.notifikasi-sistem.show', $kiriman))->assertForbidden();
+            $this->actingAs($user)->get(route('admin.notifikasi-sistem.edit', $kiriman))->assertForbidden();
+            $this->actingAs($user)->put(route('admin.notifikasi-sistem.update', $kiriman), $this->dataForm())->assertForbidden();
+            $this->actingAs($user)->post(route('admin.notifikasi-sistem.kirim', $kiriman))->assertForbidden();
+            $this->actingAs($user)->delete(route('admin.notifikasi-sistem.destroy', $kiriman))->assertForbidden();
+        }
+
+        $this->assertSame('Kiriman terjadwal', $kiriman->fresh()->judul);
+        $this->assertSame(0, Notifikasi::count());
+    }
+
+    public function test_tamu_diarahkan_ke_login_pada_halaman_notifikasi_sistem(): void
+    {
+        $kiriman = $this->buatTerjadwal();
+
+        $this->get(route('admin.notifikasi-sistem.index'))->assertRedirect(route('login'));
+        $this->get(route('admin.notifikasi-sistem.create'))->assertRedirect(route('login'));
+        $this->post(route('admin.notifikasi-sistem.store'), $this->dataForm())->assertRedirect(route('login'));
+        $this->get(route('admin.notifikasi-sistem.edit', $kiriman))->assertRedirect(route('login'));
+        $this->put(route('admin.notifikasi-sistem.update', $kiriman), $this->dataForm())->assertRedirect(route('login'));
+        $this->delete(route('admin.notifikasi-sistem.destroy', $kiriman))->assertRedirect(route('login'));
+
+        $this->assertDatabaseHas('notifikasi_sistem', ['notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id]);
     }
 
     public function test_email_dikirim_hanya_bila_diaktifkan(): void
     {
         // MAIL_MAILER=array pada phpunit.xml: email tersimpan di transport array.
         $transport = Mail::mailer()->getSymfonyTransport();
+        $target = ['target' => NotifikasiSistem::TARGET_USER, 'target_user_id' => $this->konselor->user_id];
 
         config(['notifikasi.kirim_email' => false]);
-        app(NotifikasiService::class)->kasusDitugaskan((int) $this->konselor->user_id, 'RA-TEST-0404');
+        app(NotifikasiService::class)->kirimNotifikasiSistem($this->buatTerjadwal($target));
         $this->assertCount(0, $transport->messages());
 
         config(['notifikasi.kirim_email' => true]);
-        app(NotifikasiService::class)->kasusDitugaskan((int) $this->konselor->user_id, 'RA-TEST-0405');
+        app(NotifikasiService::class)->kirimNotifikasiSistem($this->buatTerjadwal($target + ['judul' => 'Rahasia RA-TEST-0405']));
         $this->assertCount(1, $transport->messages());
 
         $email = $transport->messages()->first()->getOriginalMessage();
         $this->assertSame($this->konselor->email, $email->getTo()[0]->getAddress());
-        // Isi email generik: tidak memuat kode/detail kasus.
+        // Isi email generik: tidak memuat judul/isi notifikasi.
         $this->assertStringNotContainsString('RA-TEST-0405', $email->getTextBody());
     }
 
-    public function test_tidak_ada_rute_untuk_membuat_notifikasi_secara_manual(): void
+    public function test_seeder_menyediakan_notifikasi_sistem_terjadwal_tanpa_mengisi_kotak_notifikasi(): void
     {
-        $this->actingAs($this->admin)
-            ->post('/notifikasi', ['user_id' => $this->pelapor->user_id, 'judul' => 'Broadcast', 'pesan' => 'x', 'tipe' => 'pengumuman'])
-            ->assertStatus(405);
-
-        $this->assertDatabaseMissing('notifikasi', ['judul' => 'Broadcast']);
+        $this->assertDatabaseHas('notifikasi_sistem', ['status' => NotifikasiSistem::STATUS_TERJADWAL]);
     }
 }

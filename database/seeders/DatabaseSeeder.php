@@ -108,6 +108,7 @@ class DatabaseSeeder extends Seeder
         $this->call(InstansiBantuanSeeder::class);
         $this->call(LayananKontakBantuanSeeder::class);
         $this->call(FaqSeeder::class);
+        $this->call(NotifikasiSeeder::class);
     }
 
     /**
