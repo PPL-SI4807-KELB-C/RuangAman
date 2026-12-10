@@ -201,8 +201,9 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
         ->except(['show']);
 
     // PBI-12: Moderasi Feedback Artikel (Niky).
-    Route::get('feedback-artikel', [AdminFeedbackArtikelController::class, 'index'])
-        ->name('feedback-artikel.index');
+    Route::get('feedback-artikel', [AdminFeedbackArtikelController::class, 'index'])->name('feedback-artikel.index');
+    Route::post('feedback-artikel/moderasi-massal', [AdminFeedbackArtikelController::class, 'bulkAction'])->name('feedback-artikel.bulk');
+
     Route::get('feedback-artikel/{feedback}', [AdminFeedbackArtikelController::class, 'show'])
         ->name('feedback-artikel.show');
     Route::patch('feedback-artikel/{feedback}/moderasi', [AdminFeedbackArtikelController::class, 'moderate'])
@@ -308,6 +309,7 @@ Route::controller(KegiatanEdukasiController::class)->group(function () {
 */
 Route::controller(ArtikelController::class)->prefix('artikel')->name('artikel.')->group(function () {
     Route::get('/', 'index')->name('index');
+    Route::get('/kategori/{slug}', 'byKategori')->name('kategori');
     Route::get('/{artikel:slug}', 'show')->name('show');
 });
 
