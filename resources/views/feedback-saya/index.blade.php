@@ -5,7 +5,7 @@
 @section('content')
 <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
     <x-page-header
-        eyebrow="PBI-12 · Niky"
+        eyebrow="Kontribusi Pembaca"
         title="Feedback Artikel Saya"
         description="Lihat, ubah, atau hapus feedback yang pernah Anda kirim. Feedback yang diubah akan dimoderasi ulang."
     >

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkModerasiFeedbackArtikelRequest;
 use App\Http\Requests\ModerasiFeedbackArtikelRequest;
 use App\Models\Artikel;
 use App\Models\FeedbackArtikel;
@@ -89,6 +90,42 @@ class FeedbackArtikelController extends Controller
         return redirect()
             ->route('admin.feedback-artikel.show', $feedback)
             ->with('success', 'Status moderasi feedback berhasil diperbarui.');
+    }
+
+    public function bulkAction(BulkModerasiFeedbackArtikelRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $ids = array_map('intval', $validated['feedback_ids']);
+        $aksi = $validated['aksi'];
+
+        $queryParams = array_filter(
+            $request->only(['search', 'status', 'artikel_id']),
+            fn ($value) => $value !== null && $value !== ''
+        );
+
+        if ($aksi === 'hapus') {
+            $this->authorize('deleteAny', FeedbackArtikel::class);
+            $jumlah = $this->feedbackService->hapusMassal($ids);
+
+            return redirect()
+                ->route('admin.feedback-artikel.index', $queryParams)
+                ->with('success', "{$jumlah} feedback artikel berhasil dihapus.");
+        }
+
+        $this->authorize('moderateAny', FeedbackArtikel::class);
+
+        $status = $aksi === 'setujui'
+            ? FeedbackArtikel::STATUS_DISETUJUI
+            : FeedbackArtikel::STATUS_DITOLAK;
+
+        $jumlah = $this->feedbackService->moderasiMassal($ids, $status);
+        $pesan = $aksi === 'setujui'
+            ? "{$jumlah} feedback artikel berhasil disetujui."
+            : "{$jumlah} feedback artikel berhasil ditolak.";
+
+        return redirect()
+            ->route('admin.feedback-artikel.index', $queryParams)
+            ->with('success', $pesan);
     }
 
     public function destroy(FeedbackArtikel $feedback): RedirectResponse

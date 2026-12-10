@@ -5,7 +5,7 @@
 @section('content')
 <div class="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
     <x-page-header
-        eyebrow="PBI-12 · Niky"
+        eyebrow="Tata Kelola Konten"
         title="Detail Feedback Artikel"
         description="Tinjau isi feedback dan tentukan status moderasinya."
         :back="route('admin.feedback-artikel.index')"
@@ -36,8 +36,8 @@
                 </dd>
             </div>
             <div>
-                <dt class="text-xs font-semibold uppercase tracking-wider text-neutral-600">Pengaruh</dt>
-                <dd class="mt-1 text-sm font-medium text-neutral-900">{{ $feedback->namaPengaruhAman() }}</dd>
+                <dt class="text-xs font-semibold uppercase tracking-wider text-neutral-600">Pengirim</dt>
+                <dd class="mt-1 text-sm font-medium text-neutral-900">{{ $feedback->namaPengirimAman() }}</dd>
             </div>
             <div>
                 <dt class="text-xs font-semibold uppercase tracking-wider text-neutral-600">Dikirim</dt>
