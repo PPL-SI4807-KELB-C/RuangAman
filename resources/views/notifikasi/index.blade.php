@@ -24,7 +24,7 @@
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">Notifikasi Saya</h1>
             <p class="mt-1 text-sm text-slate-600">
-                Pemberitahuan otomatis atas kejadian penting pada akun Anda, seperti perubahan status kasus atau penugasan.
+                Pemberitahuan dari sistem RuangAman untuk akun Anda, seperti informasi layanan dari Admin Kasus.
             </p>
         </div>
 
@@ -186,7 +186,7 @@
                             Belum ada notifikasi.
                         @endif
                     </p>
-                    <p class="mt-1 text-xs text-slate-500">Notifikasi akan muncul otomatis saat ada perubahan status kasus, penugasan, atau jadwal konseling.</p>
+                    <p class="mt-1 text-xs text-slate-500">Notifikasi akan muncul di sini saat Admin Kasus mengirimkan pemberitahuan untuk Anda.</p>
                 </li>
             @endforelse
         </ul>

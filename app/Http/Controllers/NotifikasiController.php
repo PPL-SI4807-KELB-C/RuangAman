@@ -11,7 +11,7 @@ use Illuminate\View\View;
 /**
  * PBI-18: Manajemen Notifikasi Sistem.
  * Pengguna melihat daftar, menandai dibaca/belum dibaca, dan menghapus notifikasi miliknya.
- * Notifikasi dibuat otomatis oleh sistem (NotifikasiService), bukan oleh pengguna.
+ * Notifikasi dikirim oleh sistem (NotifikasiService), bukan dibuat oleh penerima.
  */
 class NotifikasiController extends Controller
 {
