@@ -116,5 +116,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Batasi percobaan pelacakan kode & pengiriman pesan publik (cegah tebak kode dan spam).
         RateLimiter::for('lacak', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+
+        // NFR-01: batasi percobaan login per email + IP agar kata sandi tidak bisa ditebak beruntun.
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
+            ->by(mb_strtolower((string) $request->input('email')).'|'.$request->ip())
+            ->response(fn (Request $request, array $headers) => back()
+                ->withErrors(['email' => 'Terlalu banyak percobaan masuk. Coba lagi dalam '.($headers['Retry-After'] ?? 60).' detik.'])
+                ->onlyInput('email')));
     }
 }

@@ -25,15 +25,27 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            return redirect()->intended(route('dashboard'))->with('success', 'Selamat datang kembali.');
+        if (! Auth::validate($credentials)) {
+            return back()->withErrors([
+                'email' => 'Email atau kata sandi salah.',
+            ])->onlyInput('email');
         }
 
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi salah.',
-        ])->onlyInput('email');
+        /** @var User $user */
+        $user = Auth::getLastAttempted();
+
+        // Akun yang dinonaktifkan Admin tidak boleh masuk. Pesan ini hanya muncul
+        // bila kata sandi benar, jadi status akun tidak bocor ke penebak email.
+        if ($user->status !== 'aktif') {
+            return back()->withErrors([
+                'email' => 'Akun Anda sedang dinonaktifkan. Hubungi Admin RuangAman untuk bantuan.',
+            ])->onlyInput('email');
+        }
+
+        Auth::login($user, $request->boolean('remember'));
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('dashboard'))->with('success', 'Selamat datang kembali.');
     }
 
     public function showRegister(): View
