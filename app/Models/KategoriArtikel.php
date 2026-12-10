@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class KategoriArtikel extends Model
 {
@@ -25,6 +26,25 @@ class KategoriArtikel extends Model
         'nama_kategori',
         'deskripsi',
     ];
+
+    public function slug(): string
+    {
+        return Str::slug($this->nama_kategori);
+    }
+
+    public static function temukanDariSlug(string $slug): ?self
+    {
+        $target = Str::lower(trim($slug));
+
+        if ($target === '') {
+            return null;
+        }
+
+        return self::query()
+            ->orderBy('nama_kategori')
+            ->get()
+            ->first(fn (self $kategori) => $kategori->slug() === $target);
+    }
 
     public function isDefault(): bool
     {
