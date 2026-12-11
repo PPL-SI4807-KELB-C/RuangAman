@@ -30,6 +30,7 @@ use App\Http\Controllers\PenangananKasusController;
 use App\Http\Controllers\PengumumanPublikController;
 use App\Http\Controllers\PendaftaranKegiatanController;
 use App\Http\Controllers\ProfilPelaporController;
+use App\Http\Controllers\SesiKonselingController;
 use App\Http\Controllers\StatusKasusController;
 use App\Models\Pengumuman;
 use Illuminate\Support\Facades\Route;
@@ -354,12 +355,15 @@ Route::get('/halaman/{slug}', [HalamanInformasiPublikController::class, 'show'])
 
 /*
 |--------------------------------------------------------------------------
-| PBI-06: Log Penanganan Kasus (Admin Kasus & Konselor)
+| PBI-06 & PBI-15: Log Penanganan Kasus & Sesi Konseling (Admin Kasus & Konselor)
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'petugas.kasus'])->group(function () {
     Route::resource('log-penanganan', LogPenangananController::class)
         ->parameters(['log-penanganan' => 'logPenanganan']);
+
+    Route::resource('sesi-konseling', SesiKonselingController::class)
+        ->parameters(['sesi-konseling' => 'sesiKonseling']);
 });
 
 /*

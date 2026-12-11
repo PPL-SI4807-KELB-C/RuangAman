@@ -4,6 +4,36 @@ Semua perubahan tercatat dalam format standar changelog
 
 ---
 
+## [PKBC-23: PBI-15 Manajemen Sesi Konseling] - 2026-12-03
+
+### Ditambahkan (Added)
+- **Model & Relasi**:
+  - `app/Models/SesiKonseling.php`: Model Eloquent tabel `sesi_konseling` (PK `sesi_id`) dengan helper `jadwalInfo()` untuk membaca ringkasan jadwal, konselor, dan alias pelapor secara read-only tanpa mengekspos email.
+- **Otorisasi & Keamanan**:
+  - `app/Policies/SesiKonselingPolicy.php`: Kebijakan otorisasi untuk CRUD catatan sesi oleh Admin Kasus (seluruh sesi) dan Konselor (hanya sesi pada jadwal miliknya sendiri; akses lintas konselor dan Pelapor ditolak `403 Forbidden`).
+- **Form Request & Validasi (Bahasa Indonesia)**:
+  - `app/Http/Requests/StoreSesiKonselingRequest.php` & `UpdateSesiKonselingRequest.php`: Validasi keunikan `jadwal_id` pada `sesi_konseling`, panjang minimal `catatan` dan `hasil` (10 karakter), serta verifikasi kepemilikan jadwal saat dicatat oleh Konselor.
+- **Service Layer**:
+  - `app/Services/SesiKonselingService.php`: Pencatatan sesi dalam `DB::transaction()` + `lockForUpdate()` (`buat()`, `perbarui()`, `hapusPermanen()`, `jadwalBelumBersesi()`), termasuk pembaruan status jadwal `dipesan` menjadi `selesai` saat sesi dicatat.
+- **Controller**:
+  - `app/Http/Controllers/SesiKonselingController.php`: CRUD lengkap riwayat dan hasil sesi konseling dengan pencarian, filter konselor (Admin Kasus), dan paginasi.
+- **Database Seeder**:
+  - `database/seeders/SesiKonselingSeeder.php`: Seeder mandiri dan idempoten untuk data demo catatan sesi konseling.
+- **Antarmuka Pengguna (Blade Views)**:
+  - `resources/views/sesi-konseling/*` (`index`, `create`, `edit`, `show`, `_form`): Halaman manajemen catatan sesi dan rekomendasi tindak lanjut konseling.
+- **Pengujian**:
+  - `tests/Feature/Pbi15ManajemenSesiKonselingTest.php`: Feature test mencakup redirect tamu, RBAC 403 Pelapor & lintas konselor, CRUD Admin Kasus & Konselor, keunikan `jadwal_id`, dan validasi input.
+
+### Diubah (Changed)
+- `app/Providers/AppServiceProvider.php`: Mendaftarkan `SesiKonselingPolicy` dan Gate `kelola-sesi-konseling`.
+- `routes/web.php`: Menambahkan resource route `sesi-konseling` di dalam grup `['auth', 'petugas.kasus']`.
+- `resources/views/layouts/app.blade.php`: Menambahkan tautan navigasi "Sesi Konseling" untuk Admin Kasus dan Konselor pada menu desktop dan drawer mobile.
+
+### Catatan Skema
+- Tidak ada migrasi baru. Struktur tabel `sesi_konseling` telah tersedia pada `2026_10_29_000014_create_sesi_konseling_table.php` dengan constraint unik `jadwal_id`.
+
+---
+
 ## [PKBC-8: Aturan Commit] - 2026-11-25
 
 ### Diubah (Changed)
