@@ -27,6 +27,26 @@
     <section class="w-full bg-surface border-t border-neutral-200/70 py-14 sm:py-16">
         <div class="mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
 
+            @if ($kategoriList->isNotEmpty())
+                <nav aria-label="Kategori artikel" class="flex flex-wrap items-center gap-2">
+                    <a
+                        href="{{ route('artikel.index') }}"
+                        class="inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors {{ $selectedKategori === 0 ? 'bg-neutral-900 text-white' : 'border border-neutral-300 bg-white text-neutral-700 hover:border-neutral-400 hover:text-neutral-900' }}"
+                    >
+                        Semua kategori
+                    </a>
+                    @foreach ($kategoriList as $kat)
+                        <a
+                            href="{{ route('artikel.kategori', $kat->slug()) }}"
+                            class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors {{ $selectedKategori === (int) $kat->kategori_id ? 'bg-neutral-900 text-white' : 'border border-neutral-300 bg-white text-neutral-700 hover:border-neutral-400 hover:text-neutral-900' }}"
+                        >
+                            <span>{{ $kat->nama_kategori }}</span>
+                            <span class="text-[11px] opacity-75">({{ $kat->artikel_count }})</span>
+                        </a>
+                    @endforeach
+                </nav>
+            @endif
+
             <form method="GET" action="{{ route('artikel.index') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
                 <x-search-input
                     name="search"
@@ -61,7 +81,13 @@
                         <article class="flex flex-col justify-between rounded-xl border border-neutral-200/60 bg-white p-6 transition-colors hover:border-neutral-400">
                             <div>
                                 <div class="flex items-center justify-between gap-3">
-                                    <x-badge variant="brand">{{ $item->kategori?->nama_kategori ?? 'Edukasi' }}</x-badge>
+                                    @if ($item->kategori)
+                                        <a href="{{ route('artikel.kategori', $item->kategori->slug()) }}" class="hover:opacity-80">
+                                            <x-badge variant="brand">{{ $item->kategori->nama_kategori }}</x-badge>
+                                        </a>
+                                    @else
+                                        <x-badge variant="brand">Edukasi</x-badge>
+                                    @endif
                                     <time datetime="{{ $item->updated_at?->toISOString() }}" class="text-xs text-neutral-600">{{ $item->updated_at?->translatedFormat('d M Y') }}</time>
                                 </div>
                                 <h2 class="mt-4 text-base font-bold leading-snug tracking-tight text-neutral-900">

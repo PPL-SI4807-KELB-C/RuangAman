@@ -1,16 +1,19 @@
 <?php
 
 use App\Http\Controllers\Admin\ArtikelController as AdminArtikelController;
+use App\Http\Controllers\Admin\FeedbackArtikelController as AdminFeedbackArtikelController;
 use App\Http\Controllers\Admin\FaqController as AdminFaqController;
 use App\Http\Controllers\Admin\KategoriArtikelController as AdminKategoriArtikelController;
 use App\Http\Controllers\Admin\GlosariumKbgController as AdminGlosariumKbgController;
 use App\Http\Controllers\Admin\HalamanInformasiController as AdminHalamanInformasiController;
+use App\Http\Controllers\Admin\JadwalKonselingController as AdminJadwalKonselingController;
 use App\Http\Controllers\Admin\KegiatanEdukasiController as AdminKegiatanEdukasiController;
 use App\Http\Controllers\Admin\KonselorController as AdminKonselorController;
 use App\Http\Controllers\Admin\PengumumanController as AdminPengumumanController;
 use App\Http\Controllers\ArtikelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FeedbackArtikelController;
 use App\Http\Controllers\FaqController;
 use App\Http\Controllers\GlosariumController;
 use App\Http\Controllers\HalamanInformasiPublikController;
@@ -18,6 +21,8 @@ use App\Http\Controllers\InstansiBantuanController;
 use App\Http\Controllers\KontakBantuanController;
 use App\Http\Controllers\LayananBantuanController;
 use App\Http\Controllers\KegiatanEdukasiController;
+use App\Http\Controllers\KonselingController;
+use App\Http\Controllers\Konselor\JadwalKonselingController as KonselorJadwalKonselingController;
 use App\Http\Controllers\KonselorProfilController;
 use App\Http\Controllers\LaporanKasusController;
 use App\Http\Controllers\LogPenangananController;
@@ -174,6 +179,20 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
     Route::resource('konselor', AdminKonselorController::class)
         ->parameters(['konselor' => 'konselor']);
 
+    /*
+    |--------------------------------------------------------------------------
+    | PBI-14: Manajemen Jadwal Konseling (Admin Kasus)
+    |--------------------------------------------------------------------------
+    */
+    Route::resource('jadwal-konseling', AdminJadwalKonselingController::class)
+        ->parameters(['jadwal-konseling' => 'jadwalKonseling']);
+
+    Route::patch('jadwal-konseling/{jadwalKonseling}/batalkan', [AdminJadwalKonselingController::class, 'batalkan'])
+        ->name('jadwal-konseling.batalkan');
+
+    Route::patch('jadwal-konseling/{jadwalKonseling}/selesai', [AdminJadwalKonselingController::class, 'selesai'])
+        ->name('jadwal-konseling.selesai');
+
     Route::resource('artikel', AdminArtikelController::class)
         ->parameters(['artikel' => 'artikel']);
 
@@ -181,6 +200,17 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
     Route::resource('kategori-artikel', AdminKategoriArtikelController::class)
         ->parameters(['kategori-artikel' => 'kategori'])
         ->except(['show']);
+
+    // PBI-12: Moderasi Feedback Artikel (Niky).
+    Route::get('feedback-artikel', [AdminFeedbackArtikelController::class, 'index'])->name('feedback-artikel.index');
+    Route::post('feedback-artikel/moderasi-massal', [AdminFeedbackArtikelController::class, 'bulkAction'])->name('feedback-artikel.bulk');
+
+    Route::get('feedback-artikel/{feedback}', [AdminFeedbackArtikelController::class, 'show'])
+        ->name('feedback-artikel.show');
+    Route::patch('feedback-artikel/{feedback}/moderasi', [AdminFeedbackArtikelController::class, 'moderate'])
+        ->name('feedback-artikel.moderasi');
+    Route::delete('feedback-artikel/{feedback}', [AdminFeedbackArtikelController::class, 'destroy'])
+        ->name('feedback-artikel.destroy');
 
     Route::resource('instansi', InstansiBantuanController::class)
         ->parameters(['instansi' => 'instansi']);
@@ -234,12 +264,33 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
 
 /*
 |--------------------------------------------------------------------------
-| PBI-13: Profil Mandiri Konselor
+| PBI-13 & PBI-14: Profil Mandiri & Manajemen Jadwal Konselor
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'konselor'])->prefix('konselor')->name('konselor.')->group(function () {
     Route::get('/profil', [KonselorProfilController::class, 'edit'])->name('profil.edit');
     Route::put('/profil', [KonselorProfilController::class, 'update'])->name('profil.update');
+
+    Route::resource('jadwal', KonselorJadwalKonselingController::class)
+        ->parameters(['jadwal' => 'jadwalKonseling']);
+
+    Route::patch('jadwal/{jadwalKonseling}/batalkan', [KonselorJadwalKonselingController::class, 'batalkan'])
+        ->name('jadwal.batalkan');
+
+    Route::patch('jadwal/{jadwalKonseling}/selesai', [KonselorJadwalKonselingController::class, 'selesai'])
+        ->name('jadwal.selesai');
+});
+
+/*
+|--------------------------------------------------------------------------
+| PBI-14: Katalog & Pemesanan Jadwal Konseling (Pelapor)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'pelapor'])->controller(KonselingController::class)->prefix('konseling')->name('konseling.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/jadwal-saya', 'jadwalSaya')->name('jadwal-saya');
+    Route::post('/{jadwalKonseling}/pesan', 'pesan')->name('pesan');
+    Route::patch('/{jadwalKonseling}/batalkan', 'batalkan')->name('batalkan');
 });
 
 /*
@@ -259,10 +310,23 @@ Route::controller(KegiatanEdukasiController::class)->group(function () {
 */
 Route::controller(ArtikelController::class)->prefix('artikel')->name('artikel.')->group(function () {
     Route::get('/', 'index')->name('index');
-    Route::get('/{slug}', 'show')->name('show');
+    Route::get('/kategori/{slug}', 'byKategori')->name('kategori');
+    Route::get('/{artikel:slug}', 'show')->name('show');
 });
 
 Route::middleware(['auth', 'pelapor'])->group(function () {
+    // PBI-12: Feedback artikel milik Pelapor (Niky).
+    Route::post('/artikel/{artikel}/feedback', [FeedbackArtikelController::class, 'store'])
+        ->name('feedback.store');
+    Route::get('/feedback-saya', [FeedbackArtikelController::class, 'index'])
+        ->name('feedback-saya.index');
+    Route::get('/feedback-saya/{feedback}/edit', [FeedbackArtikelController::class, 'edit'])
+        ->name('feedback-saya.edit');
+    Route::put('/feedback-saya/{feedback}', [FeedbackArtikelController::class, 'update'])
+        ->name('feedback-saya.update');
+    Route::delete('/feedback-saya/{feedback}', [FeedbackArtikelController::class, 'destroy'])
+        ->name('feedback-saya.destroy');
+
     Route::post('/edukasi/{kegiatan}/daftar', [PendaftaranKegiatanController::class, 'store'])
         ->name('kegiatan.daftar');
 

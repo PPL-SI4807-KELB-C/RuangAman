@@ -6,7 +6,7 @@
 <div class="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">PBI-10 · Niky</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">Tata Kelola Konten</p>
             <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900">Ubah Artikel Edukasi</h1>
             <p class="mt-1 text-sm text-neutral-600">Perbarui judul, kategori, isi, atau status publikasi artikel.</p>
         </div>
