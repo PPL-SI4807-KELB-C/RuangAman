@@ -21,7 +21,8 @@ class LacakLaporanTest extends DuskTestCase
             $browser->visit('/lacak')
                 ->type('kode_laporan', 'RA-2026-ZZZZZZ')
                 ->press('Periksa status')
-                ->assertSee('tidak ditemukan');
+                ->waitForText('tidak ditemukan')
+                ->assertSee('RA-2026-ZZZZZZ');
         });
     }
 }

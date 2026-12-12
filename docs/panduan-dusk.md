@@ -57,6 +57,7 @@ Satu test case UAT = satu method test. Kolom **Test Steps** di sheet menjadi uru
 4. Tulis komentar strategi pengujian (partisi yang diuji) di atas kelas, sesuai Modul 3 hal. 13.
 5. Login memakai `loginAs` dengan akun seeder: `admin@ruangaman.test`, `konselor@ruangaman.test`, `pelapor@ruangaman.test` (password `password`).
 6. Ambil nama field dari atribut `name="..."` di file Blade, dan teks tombol persis seperti yang tampil di layar.
+7. Setelah `press()` atau `clickLink()` yang berpindah halaman, **selalu** tunggu halaman berikutnya dengan `waitForLocation()` atau `waitForText()` sebelum `assert...`. Tanpa itu test bisa gagal acak dengan `StaleElementReferenceException`.
 
 Contoh UAT-010 (Admin menambah istilah glosarium):
 
@@ -93,7 +94,7 @@ class KontenInformasiTest extends DuskTestCase
                 ->type('definisi', 'Definisi singkat untuk pengujian otomatis.')
                 ->select('status_publikasi', 'published')
                 ->press('Simpan Istilah')
-                ->assertPathIs('/admin/glosarium')
+                ->waitForLocation('/admin/glosarium')
                 ->assertSee('berhasil ditambahkan');
         });
     }
@@ -111,7 +112,7 @@ class KontenInformasiTest extends DuskTestCase
 | Klik tombol atau tautan | `press('Teks Tombol')`, `clickLink('Teks Tautan')` |
 | Hapus yang memakai konfirmasi | `press('Hapus')` lalu `acceptDialog()` |
 | Cek hasil | `assertPathIs()`, `assertSee()`, `assertDontSee()` |
-| Tunggu elemen muncul | `waitForText('Berhasil', 5)` |
+| Tunggu halaman berikutnya setelah `press()` (**wajib**) | `waitForLocation('/dashboard')` atau `waitForText('berhasil')` |
 
 ## Langkah 3 — menjalankan test dan mencatat hasil
 
@@ -148,6 +149,10 @@ Branch wajib diawali `test/`, bukan `feature/`. Automation Jira memindahkan issu
 
 | Gejala | Penyebab | Solusi |
 | --- | --- | --- |
+| `'php' is not recognized` / `'composer' is not recognized` | PHP Laragon tidak ada di PATH | Jalankan dari **Terminal Laragon**, atau tambahkan `C:\laragon\bin\php\php-8.3.x` dan `C:\laragon\bin\composer` ke PATH |
+| Muncul dialog `php.exe - Bad Image ... php_redis.dll` | Windows Security memblokir ekstensi redis Laragon | Laragon → PHP → Extensions → hilangkan centang **redis** (RuangAman tidak memakai redis) |
+| `could not find driver (Connection: sqlite ...)` | Ekstensi SQLite belum aktif di PHP Laragon | Laragon → PHP → Extensions → centang **pdo_sqlite** dan **sqlite3** |
+| `StaleElementReferenceException` | `assert...` dijalankan saat halaman masih berpindah | Tambahkan `waitForLocation()` / `waitForText()` setelah `press()` |
 | `This version of ChromeDriver only supports Chrome version ...` | Versi ChromeDriver tidak cocok dengan Chrome | `php artisan dusk:chrome-driver --detect` |
 | `Failed to connect to localhost port 8000` | Server belum jalan atau `APP_URL` berbeda | Jalankan `php artisan serve`; `APP_URL=http://127.0.0.1:8000` |
 | `No application encryption key has been specified` | `APP_KEY` di `.env.dusk.local` kosong | Salin `APP_KEY` dari `.env` |

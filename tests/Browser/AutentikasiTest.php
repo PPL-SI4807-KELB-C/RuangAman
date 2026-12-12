@@ -13,6 +13,8 @@ use Tests\DuskTestCase;
  *  - kata sandi salah  -> tetap di /login dengan pesan galat
  *  - peran tidak berhak membuka halaman Admin -> ditolak (403)
  * Data uji memakai akun dari DatabaseSeeder (password: "password").
+ * Setelah press() selalu tunggu halaman berikutnya (waitForLocation/waitForText)
+ * supaya assert tidak membaca halaman lama (StaleElementReferenceException).
  */
 class AutentikasiTest extends DuskTestCase
 {
@@ -28,7 +30,7 @@ class AutentikasiTest extends DuskTestCase
                 ->type('email', 'admin@ruangaman.test')
                 ->type('password', 'password')
                 ->press('Masuk')
-                ->assertPathIs('/dashboard')
+                ->waitForLocation('/dashboard')
                 ->assertSee('Selamat datang kembali.');
         });
     }
@@ -40,8 +42,8 @@ class AutentikasiTest extends DuskTestCase
                 ->type('email', 'pelapor@ruangaman.test')
                 ->type('password', 'kata-sandi-salah')
                 ->press('Masuk')
-                ->assertPathIs('/login')
-                ->assertSee('Email atau kata sandi salah.');
+                ->waitForText('Email atau kata sandi salah.')
+                ->assertPathIs('/login');
         });
     }
 
@@ -52,7 +54,7 @@ class AutentikasiTest extends DuskTestCase
                 ->type('email', 'pelapor@ruangaman.test')
                 ->type('password', 'password')
                 ->press('Masuk')
-                ->assertPathIs('/dashboard')
+                ->waitForLocation('/dashboard')
                 ->visit('/admin/artikel')
                 ->assertSee('Akses ditolak');
         });
