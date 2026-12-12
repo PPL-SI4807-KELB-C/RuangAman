@@ -48,3 +48,7 @@ skills-lock.json
 
 # Arsip zip tidak boleh masuk repo (mis. salinan proyek tak sengaja)
 /*.zip
+
+# Laravel Dusk (database & env lokal, jangan di-commit)
+.env.dusk.local
+/database/dusk.sqlite
