@@ -5,12 +5,13 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreSesiKonselingRequest;
 use App\Http\Requests\UpdateSesiKonselingRequest;
 use App\Models\Konselor;
+use App\Models\LaporanKasus;
+use App\Models\PenangananKasus;
 use App\Models\SesiKonseling;
 use App\Services\SesiKonselingService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SesiKonselingController extends Controller
@@ -20,8 +21,8 @@ class SesiKonselingController extends Controller
     ) {}
 
     /**
-     * Menampilkan daftar riwayat & catatan sesi konseling.
-     * Admin Kasus melihat semua sesi; Konselor hanya melihat sesi pada jadwal miliknya.
+     * Menampilkan daftar riwayat & catatan sesi konseling, termasuk filter per laporan.
+     * Admin Kasus melihat semua sesi; Konselor hanya melihat sesi untuk kasus yang ditugaskan kepadanya.
      */
     public function index(Request $request): View
     {
@@ -30,44 +31,43 @@ class SesiKonselingController extends Controller
         $user = $request->user();
         $search = trim((string) $request->input('search', ''));
         $konselorId = (string) $request->input('konselor_id', '');
+        $laporanId = (string) $request->input('laporan_id', '');
 
-        $profilKonselor = $user->isAdminKasus() ? null : $user->konselor;
+        $laporanDitugaskanIds = $user->isAdminKasus()
+            ? null
+            : PenangananKasus::query()
+                ->where('petugas_id', $user->user_id)
+                ->pluck('laporan_id');
 
-        $sesiList = DB::table('sesi_konseling')
-            ->join('jadwal_konseling', 'jadwal_konseling.jadwal_id', '=', 'sesi_konseling.jadwal_id')
-            ->join('konselor', 'konselor.konselor_id', '=', 'jadwal_konseling.konselor_id')
-            ->leftJoin('users', 'users.user_id', '=', 'jadwal_konseling.user_id')
-            ->leftJoin('profil_pelapor', 'profil_pelapor.user_id', '=', 'jadwal_konseling.user_id')
-            ->when(! $user->isAdminKasus(), function ($query) use ($profilKonselor): void {
-                $query->where('jadwal_konseling.konselor_id', $profilKonselor?->konselor_id ?? -1);
+        $sesiList = SesiKonseling::query()
+            ->with([
+                'laporanKasus:laporan_id,kode_laporan,judul,kategori_kekerasan',
+                'konselor:konselor_id,nama,spesialisasi',
+                'jadwalKonseling:jadwal_id,tanggal,waktu_mulai,waktu_selesai,metode,user_id',
+                'jadwalKonseling.pelapor:user_id,nama_tampilan',
+                'jadwalKonseling.pelapor.profilPelapor:profil_id,user_id,alias',
+            ])
+            ->when(! $user->isAdminKasus(), function ($query) use ($laporanDitugaskanIds): void {
+                $query->whereIn('laporan_id', $laporanDitugaskanIds);
             })
             ->when($user->isAdminKasus() && $konselorId !== '' && ctype_digit($konselorId), function ($query) use ($konselorId): void {
-                $query->where('jadwal_konseling.konselor_id', (int) $konselorId);
+                $query->where('konselor_id', (int) $konselorId);
+            })
+            ->when($laporanId !== '' && ctype_digit($laporanId), function ($query) use ($laporanId): void {
+                $query->where('laporan_id', (int) $laporanId);
             })
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
-                    $sub->where('sesi_konseling.catatan', 'like', "%{$search}%")
-                        ->orWhere('sesi_konseling.hasil', 'like', "%{$search}%")
-                        ->orWhere('konselor.nama', 'like', "%{$search}%");
+                    $sub->where('catatan', 'like', "%{$search}%")
+                        ->orWhere('hasil', 'like', "%{$search}%")
+                        ->orWhereHas('konselor', fn ($q) => $q->where('nama', 'like', "%{$search}%"))
+                        ->orWhereHas('laporanKasus', function ($q) use ($search): void {
+                            $q->where('kode_laporan', 'like', "%{$search}%")
+                                ->orWhere('judul', 'like', "%{$search}%");
+                        });
                 });
             })
-            ->orderByDesc('jadwal_konseling.tanggal')
-            ->orderByDesc('sesi_konseling.created_at')
-            ->select([
-                'sesi_konseling.sesi_id',
-                'sesi_konseling.jadwal_id',
-                'sesi_konseling.catatan',
-                'sesi_konseling.hasil',
-                'sesi_konseling.created_at',
-                'jadwal_konseling.tanggal',
-                'jadwal_konseling.waktu_mulai',
-                'jadwal_konseling.waktu_selesai',
-                'jadwal_konseling.metode',
-                'konselor.nama as nama_konselor',
-                'konselor.spesialisasi as spesialisasi_konselor',
-                'users.nama_tampilan as nama_tampilan_pelapor',
-                'profil_pelapor.alias as alias_pelapor',
-            ])
+            ->orderByDesc('created_at')
             ->paginate(10)
             ->withQueryString();
 
@@ -75,12 +75,23 @@ class SesiKonselingController extends Controller
             ? Konselor::query()->orderBy('nama')->pluck('nama', 'konselor_id')->all()
             : [];
 
+        $laporanOptions = LaporanKasus::query()
+            ->when(! $user->isAdminKasus(), fn ($q) => $q->whereIn('laporan_id', $laporanDitugaskanIds))
+            ->orderByDesc('created_at')
+            ->get(['laporan_id', 'kode_laporan', 'judul'])
+            ->mapWithKeys(fn (LaporanKasus $l) => [
+                $l->laporan_id => "{$l->kode_laporan} — {$l->judul}",
+            ])
+            ->all();
+
         return view('sesi-konseling.index', [
             'title' => 'Manajemen Sesi Konseling - RuangAman',
             'sesiList' => $sesiList,
             'search' => $search,
             'selectedKonselorId' => $konselorId,
+            'selectedLaporanId' => $laporanId,
             'konselorOptions' => $konselorOptions,
+            'laporanOptions' => $laporanOptions,
             'isAdmin' => $user->isAdminKasus(),
         ]);
     }
@@ -95,12 +106,31 @@ class SesiKonselingController extends Controller
         $user = $request->user();
         $konselor = $user->isAdminKasus() ? null : $user->konselor;
 
+        $laporanDitugaskanIds = $user->isAdminKasus()
+            ? null
+            : PenangananKasus::query()
+                ->where('petugas_id', $user->user_id)
+                ->pluck('laporan_id');
+
+        $laporanOptions = LaporanKasus::query()
+            ->when(! $user->isAdminKasus(), fn ($q) => $q->whereIn('laporan_id', $laporanDitugaskanIds))
+            ->orderByDesc('created_at')
+            ->get(['laporan_id', 'kode_laporan', 'judul'])
+            ->mapWithKeys(fn (LaporanKasus $l) => [
+                $l->laporan_id => "{$l->kode_laporan} — {$l->judul}",
+            ])
+            ->all();
+
+        $konselorOptions = $user->isAdminKasus()
+            ? Konselor::query()->aktif()->orderBy('nama')->pluck('nama', 'konselor_id')->all()
+            : [];
+
         $jadwalOptions = $this->sesiService
             ->jadwalBelumBersesi($konselor)
             ->mapWithKeys(function ($row): array {
                 $tgl = \Illuminate\Support\Carbon::parse($row->tanggal)->translatedFormat('d M Y');
                 $jam = substr((string) $row->waktu_mulai, 0, 5).'–'.substr((string) $row->waktu_selesai, 0, 5).' WIB';
-                $pemesan = $row->alias_pelapor ?: ($row->nama_tampilan_pelapor ?? 'Belum dipesan');
+                $pemesan = $row->alias_pelapor ?: ($row->nama_tampilan_pelapor ?? 'Pelapor');
 
                 return [
                     $row->jadwal_id => "{$tgl} ({$jam}) · {$row->nama_konselor} · {$pemesan} [".ucfirst((string) $row->metode).']',
@@ -111,7 +141,10 @@ class SesiKonselingController extends Controller
         return view('sesi-konseling.create', [
             'title' => 'Catat Sesi Konseling - RuangAman',
             'sesi' => new SesiKonseling(),
+            'laporanOptions' => $laporanOptions,
+            'konselorOptions' => $konselorOptions,
             'jadwalOptions' => $jadwalOptions,
+            'isAdmin' => $user->isAdminKasus(),
         ]);
     }
 
@@ -143,6 +176,11 @@ class SesiKonselingController extends Controller
     {
         $this->authorize('view', $sesiKonseling);
 
+        $sesiKonseling->load([
+            'laporanKasus:laporan_id,kode_laporan,judul,kategori_kekerasan',
+            'konselor:konselor_id,nama,spesialisasi',
+        ]);
+
         return view('sesi-konseling.show', [
             'title' => 'Detail Sesi Konseling - RuangAman',
             'sesi' => $sesiKonseling,
@@ -157,10 +195,16 @@ class SesiKonselingController extends Controller
     {
         $this->authorize('update', $sesiKonseling);
 
+        $sesiKonseling->load([
+            'laporanKasus:laporan_id,kode_laporan,judul',
+            'konselor:konselor_id,nama,spesialisasi',
+        ]);
+
         return view('sesi-konseling.edit', [
             'title' => 'Ubah Catatan Sesi Konseling - RuangAman',
             'sesi' => $sesiKonseling,
             'jadwalInfo' => $sesiKonseling->jadwalInfo(),
+            'isAdmin' => request()->user()->isAdminKasus(),
         ]);
     }
 
@@ -179,13 +223,13 @@ class SesiKonselingController extends Controller
     }
 
     /**
-     * Menghapus permanen catatan sesi konseling.
+     * Menghapus (soft delete) catatan sesi konseling.
      */
     public function destroy(SesiKonseling $sesiKonseling): RedirectResponse
     {
         $this->authorize('delete', $sesiKonseling);
 
-        $this->sesiService->hapusPermanen($sesiKonseling);
+        $this->sesiService->hapus($sesiKonseling);
 
         return redirect()
             ->route('sesi-konseling.index')

@@ -4,17 +4,21 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
 class SesiKonseling extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'sesi_konseling';
 
     protected $primaryKey = 'sesi_id';
 
     protected $fillable = [
+        'laporan_id',
+        'konselor_id',
         'jadwal_id',
         'catatan',
         'hasil',
@@ -25,9 +29,24 @@ class SesiKonseling extends Model
         return 'sesi_id';
     }
 
+    public function laporanKasus(): BelongsTo
+    {
+        return $this->belongsTo(LaporanKasus::class, 'laporan_id', 'laporan_id');
+    }
+
+    public function konselor(): BelongsTo
+    {
+        return $this->belongsTo(Konselor::class, 'konselor_id', 'konselor_id');
+    }
+
+    public function jadwalKonseling(): BelongsTo
+    {
+        return $this->belongsTo(JadwalKonseling::class, 'jadwal_id', 'jadwal_id');
+    }
+
     /**
      * Mengambil ringkasan jadwal, konselor, dan alias pelapor secara read-only
-     * tanpa bergantung pada model modul lain dan tanpa mengekspos email.
+     * tanpa mengekspos email. Mengembalikan null bila sesi tidak terikat jadwal.
      */
     public function jadwalInfo(): ?object
     {
