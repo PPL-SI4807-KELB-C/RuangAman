@@ -22,7 +22,7 @@
             @include('sesi-konseling._form')
 
             <div class="flex flex-wrap items-center gap-5 border-t border-neutral-300/60 pt-5">
-                <x-button type="submit" variant="primary" size="md" :disabled="empty($jadwalOptions)">
+                <x-button type="submit" variant="primary" size="md" :disabled="empty($laporanOptions)">
                     Simpan Catatan Sesi
                 </x-button>
                 <x-button href="{{ route('sesi-konseling.index') }}" variant="ghost" size="md">

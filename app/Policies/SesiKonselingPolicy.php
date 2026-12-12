@@ -2,9 +2,9 @@
 
 namespace App\Policies;
 
+use App\Models\PenangananKasus;
 use App\Models\SesiKonseling;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 
 class SesiKonselingPolicy
 {
@@ -18,7 +18,8 @@ class SesiKonselingPolicy
     }
 
     /**
-     * Admin Kasus dapat melihat semua sesi; Konselor hanya sesi pada jadwal miliknya sendiri.
+     * Admin Kasus dapat melihat semua sesi;
+     * Konselor hanya dapat melihat sesi untuk laporan yang ditugaskan kepadanya.
      */
     public function view(User $user, SesiKonseling $sesi): bool
     {
@@ -28,7 +29,7 @@ class SesiKonselingPolicy
 
         return $user->isKonselor()
             && $user->hasPermission('kelola-sesi-konseling')
-            && $this->milikKonselor($user, $sesi);
+            && $this->adalahKonselorPenangan($user, $sesi);
     }
 
     /**
@@ -41,7 +42,7 @@ class SesiKonselingPolicy
     }
 
     /**
-     * Admin Kasus dapat mengubah semua sesi; Konselor hanya sesi miliknya sendiri.
+     * Admin Kasus dapat mengubah semua sesi; Konselor hanya sesi dari kasus yang ditanganinya.
      */
     public function update(User $user, SesiKonseling $sesi): bool
     {
@@ -49,25 +50,25 @@ class SesiKonselingPolicy
     }
 
     /**
-     * Admin Kasus dapat menghapus semua sesi; Konselor hanya sesi miliknya sendiri.
+     * Admin Kasus dapat menghapus (soft delete) semua sesi; Konselor hanya sesi dari kasus yang ditanganinya.
      */
     public function delete(User $user, SesiKonseling $sesi): bool
     {
         return $this->view($user, $sesi);
     }
 
-    private function milikKonselor(User $user, SesiKonseling $sesi): bool
+    private function adalahKonselorPenangan(User $user, SesiKonseling $sesi): bool
     {
-        $profilKonselorId = $user->konselor?->konselor_id;
-
-        if ($profilKonselorId === null) {
-            return false;
+        if ($sesi->laporan_id !== null) {
+            return PenangananKasus::query()
+                ->where('laporan_id', $sesi->laporan_id)
+                ->where('petugas_id', $user->user_id)
+                ->exists();
         }
 
-        $jadwalKonselorId = DB::table('jadwal_konseling')
-            ->where('jadwal_id', $sesi->jadwal_id)
-            ->value('konselor_id');
+        $profilKonselorId = $user->konselor?->konselor_id;
 
-        return $jadwalKonselorId !== null && (int) $jadwalKonselorId === (int) $profilKonselorId;
+        return $profilKonselorId !== null
+            && (int) $sesi->konselor_id === (int) $profilKonselorId;
     }
 }
