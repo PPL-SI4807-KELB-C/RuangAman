@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\InstansiBantuan;
-use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,13 +29,14 @@ class Pbi07ManajemenInstansiBantuanTest extends TestCase
     }
 
     #[Test]
-    public function halaman_index_manajemen_instansi_dapat_diakses_oleh_user_terautentikasi(): void
+    public function halaman_index_manajemen_instansi_dapat_diakses_oleh_admin_kasus(): void
     {
         $response = $this->actingAs($this->adminUser)->get(route('instansi.index'));
 
         $response->assertStatus(200);
         $response->assertSee('Manajemen instansi bantuan');
         $response->assertSee('Daftar instansi');
+        $response->assertSee('+ &nbsp;Tambah instansi', false);
     }
 
     #[Test]
@@ -48,6 +48,26 @@ class Pbi07ManajemenInstansiBantuanTest extends TestCase
     }
 
     #[Test]
+    public function pelapor_dan_konselor_tidak_dapat_mengelola_instansi(): void
+    {
+        $konselorUser = User::whereHas('role', fn ($query) => $query->where('nama_role', 'Konselor'))->firstOrFail();
+        $instansi = InstansiBantuan::query()->firstOrFail();
+        $jumlahAwal = InstansiBantuan::count();
+
+        foreach ([$this->pelaporUser, $konselorUser] as $user) {
+            $this->actingAs($user)->get(route('instansi.index'))->assertForbidden();
+            $this->actingAs($user)->get(route('instansi.create'))->assertForbidden();
+            $this->actingAs($user)->post(route('instansi.store'), ['nama_instansi' => 'Instansi Palsu'])->assertForbidden();
+            $this->actingAs($user)->put(route('instansi.update', $instansi), ['nama_instansi' => 'Diubah'])->assertForbidden();
+            $this->actingAs($user)->delete(route('instansi.destroy', $instansi))->assertForbidden();
+            $this->actingAs($user)->delete(route('admin.instansi.destroy', $instansi))->assertForbidden();
+        }
+
+        $this->assertSame($jumlahAwal, InstansiBantuan::count());
+        $this->assertNotSame('Diubah', $instansi->fresh()->nama_instansi);
+    }
+
+    #[Test]
     public function halaman_direktori_publik_dapat_diakses_oleh_siapa_saja_tanpa_login(): void
     {
         $response = $this->get(route('instansi.publik'));
@@ -55,6 +75,35 @@ class Pbi07ManajemenInstansiBantuanTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Temukan pilihan bantuan Anda.');
         $response->assertSee('Menampilkan instansi aktif');
+    }
+
+    #[Test]
+    public function halaman_detail_direktori_publik_dapat_diakses_untuk_instansi_aktif(): void
+    {
+        $instansiAktif = InstansiBantuan::where('status', 'aktif')->firstOrFail();
+
+        $response = $this->get(route('instansi.publik.show', $instansiAktif));
+
+        $response->assertStatus(200);
+        $response->assertSee($instansiAktif->nama_instansi);
+        $response->assertSee('ALAMAT INSTANSI');
+        $response->assertSee('Layanan yang tersedia');
+        $response->assertSee('Hubungi instansi');
+        $response->assertSee('Utamakan kenyamanan dan keselamatan Anda.');
+    }
+
+    #[Test]
+    public function halaman_detail_direktori_publik_mengembalikan_404_untuk_instansi_nonaktif(): void
+    {
+        $instansiNonaktif = InstansiBantuan::create([
+            'nama_instansi' => 'Instansi Nonaktif Publik',
+            'alamat' => 'Jl. Tertutup No. 1',
+            'deskripsi' => 'Tidak boleh tampil di publik.',
+            'status' => 'nonaktif',
+        ]);
+
+        $this->get(route('instansi.publik.show', $instansiNonaktif))
+            ->assertNotFound();
     }
 
     #[Test]
@@ -128,6 +177,7 @@ class Pbi07ManajemenInstansiBantuanTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee($instansi->nama_instansi);
         $response->assertSee('Detail instansi bantuan');
+        $response->assertSee('Ubah instansi');
     }
 
     #[Test]
@@ -140,6 +190,7 @@ class Pbi07ManajemenInstansiBantuanTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Ubah instansi bantuan');
         $response->assertSee($instansi->nama_instansi);
+        $response->assertSee('Simpan perubahan');
     }
 
     #[Test]

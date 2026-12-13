@@ -1,6 +1,122 @@
 # Changelog - RuangAman
 
-Semua perubahan tercatat dalam format standar changelog.
+Semua perubahan tercatat dalam format standar changelog
+
+---
+
+## [PKBC-23: PBI-15 Manajemen Sesi Konseling] - 2026-12-03
+
+### Ditambahkan (Added)
+- **Model & Relasi**:
+  - `app/Models/SesiKonseling.php`: Model Eloquent tabel `sesi_konseling` (PK `sesi_id`) dengan helper `jadwalInfo()` untuk membaca ringkasan jadwal, konselor, dan alias pelapor secara read-only tanpa mengekspos email.
+- **Otorisasi & Keamanan**:
+  - `app/Policies/SesiKonselingPolicy.php`: Kebijakan otorisasi untuk CRUD catatan sesi oleh Admin Kasus (seluruh sesi) dan Konselor (hanya sesi pada jadwal miliknya sendiri; akses lintas konselor dan Pelapor ditolak `403 Forbidden`).
+- **Form Request & Validasi (Bahasa Indonesia)**:
+  - `app/Http/Requests/StoreSesiKonselingRequest.php` & `UpdateSesiKonselingRequest.php`: Validasi keunikan `jadwal_id` pada `sesi_konseling`, panjang minimal `catatan` dan `hasil` (10 karakter), serta verifikasi kepemilikan jadwal saat dicatat oleh Konselor.
+- **Service Layer**:
+  - `app/Services/SesiKonselingService.php`: Pencatatan sesi dalam `DB::transaction()` + `lockForUpdate()` (`buat()`, `perbarui()`, `hapusPermanen()`, `jadwalBelumBersesi()`), termasuk pembaruan status jadwal `dipesan` menjadi `selesai` saat sesi dicatat.
+- **Controller**:
+  - `app/Http/Controllers/SesiKonselingController.php`: CRUD lengkap riwayat dan hasil sesi konseling dengan pencarian, filter konselor (Admin Kasus), dan paginasi.
+- **Database Seeder**:
+  - `database/seeders/SesiKonselingSeeder.php`: Seeder mandiri dan idempoten untuk data demo catatan sesi konseling.
+- **Antarmuka Pengguna (Blade Views)**:
+  - `resources/views/sesi-konseling/*` (`index`, `create`, `edit`, `show`, `_form`): Halaman manajemen catatan sesi dan rekomendasi tindak lanjut konseling.
+- **Pengujian**:
+  - `tests/Feature/Pbi15ManajemenSesiKonselingTest.php`: Feature test mencakup redirect tamu, RBAC 403 Pelapor & lintas konselor, CRUD Admin Kasus & Konselor, keunikan `jadwal_id`, dan validasi input.
+
+### Diubah (Changed)
+- `app/Providers/AppServiceProvider.php`: Mendaftarkan `SesiKonselingPolicy` dan Gate `kelola-sesi-konseling`.
+- `routes/web.php`: Menambahkan resource route `sesi-konseling` di dalam grup `['auth', 'petugas.kasus']`.
+- `resources/views/layouts/app.blade.php`: Menambahkan tautan navigasi "Sesi Konseling" untuk Admin Kasus dan Konselor pada menu desktop dan drawer mobile.
+
+### Catatan Skema
+- Tidak ada migrasi baru. Struktur tabel `sesi_konseling` telah tersedia pada `2026_10_29_000014_create_sesi_konseling_table.php` dengan constraint unik `jadwal_id`.
+
+---
+
+## [PKBC-8: Aturan Commit] - 2026-11-25
+
+### Diubah (Changed)
+- `CONTRIBUTING.md`: nama branch, pesan commit (`[PKBC-XX] tipe(lingkup): deskripsi`), dan judul PR kini wajib memuat issue key Jira `PKBC-XX` (sebelumnya memakai `PBI-XX`), selaras dengan `docs/panduan-commit-jira.md` dan Definition of Done Sprint 2. Contoh commit, alur kerja, dan langkah memperbarui status Jira ikut disesuaikan.
+- `README.md`: contoh commit memakai issue key.
+- `.github/PULL_REQUEST_TEMPLATE.md`: kolom "Issue Jira Terkait" (`PKBC-XX`) menggantikan referensi `Fixes #`/`PBI-XX`.
+
+---
+
+## [PBI-10, PBI-11] - 2026-11-22
+
+### Ditambahkan (Added)
+- **PBI-11 Manajemen Kategori Artikel (CRUD lengkap, Admin Kasus)**: `Admin\KategoriArtikelController`, `KategoriArtikelPolicy`, `Store/UpdateKategoriArtikelRequest`, view `admin/kategori-artikel/*`, rute `admin.kategori-artikel.*`, gate `kelola-kategori-artikel`, dan menu "Kategori Artikel". Nama kategori wajib unik; kategori bawaan "Umum" tidak dapat diganti nama/dihapus; kategori yang dipakai artikel tidak dapat dihapus.
+- **Tes**: `Pbi11ManajemenKategoriArtikelTest` dan `Pbi10ManajemenArtikelEdukasiTest` (CRUD, validasi, RBAC 403, fallback kategori).
+
+### Diubah (Changed)
+- **PBI-10 kini mandiri dari PBI-11**: `kategori_id` pada artikel bersifat opsional; bila kosong, artikel otomatis masuk kategori bawaan "Umum" (`KategoriArtikel::default()`, juga di-seed).
+
+---
+
+## [Sprint 1: Penutupan] - 2026-11-22
+
+Ringkasan penutupan **PKBC Sprint 1** (11 dari 11 issue Done di Jira). Rincian hasil dan temuan ada di [docs/sprints/sprint-1-review.md](docs/sprints/sprint-1-review.md).
+
+### Ditambahkan (Added)
+- `docs/sprints/sprint-1-review.md`: hasil sprint, bukti pengujian, temuan, dan tindak lanjut.
+- `docs/sprints/sprint-2-planning.md`: backlog Sprint 2, usulan urutan kerja, Definition of Done, dan risiko.
+- Tautan kedua dokumen di `README.md` serta status Sprint 1 (Selesai) dan Sprint 2 (Berjalan) pada roadmap.
+
+### Diperbaiki (Fixed)
+- `tests/Feature/Pbi16ManajemenLaporanKasus.php` diganti nama menjadi `Pbi16ManajemenLaporanKasusTest.php`. Sebelumnya berkas ini tidak dimuat PHPUnit sehingga 21 tesnya tidak pernah berjalan di CI.
+- `app/Services/LaporanSubmissionService.php`: kode lacak laporan kembali berformat `RA-YYYY-XXXXXX` sesuai acceptance criteria PBI-16 dan `SECURITY.md` (sebelumnya hanya 6 karakter acak).
+- Tes preferensi mode anonim pada form laporan kini memeriksa atribut `checked` pada komponen `x-checkbox`, bukan state Alpine lama.
+
+### Dihapus (Removed)
+- `aad.zip` (arsip tak sengaja berisi salinan berkas proyek, 51 MB). Pola `/*.zip` ditambahkan ke `.gitignore`.
+
+---
+
+## [PBI-01, PBI-02, PBI-03] - 2026-11-18
+
+### Ditambahkan (Added)
+- **Model & Relasi**:
+  - `app/Models/HalamanInformasi.php`: Model tabel `halaman_informasi` (PK `halaman_id`) dengan konstanta status `draft`/`published`, scope `published()`, helper `isPublished()`, `statusLabel()`, dan `statusBadgeVariant()`.
+  - `app/Models/GlosariumKbg.php`: Model tabel `glosarium_kbg` (PK `glosarium_id`) dengan scope `published()` dan helper `inisialHuruf()` untuk pengelompokan A–Z pada daftar publik.
+  - `app/Models/Pengumuman.php`: Model tabel `pengumuman` (PK `pengumuman_id`) dengan relasi `pembuat()`, cast tanggal, scope `tayang()` (status aktif dan berada dalam periode), serta helper `sedangTayang()`, `statusTayangLabel()`, `statusLabel()`, dan `statusBadgeVariant()`.
+- **Otorisasi & Keamanan**:
+  - `app/Policies/HalamanInformasiPolicy.php`, `app/Policies/GlosariumKbgPolicy.php`, `app/Policies/PengumumanPolicy.php`: kemampuan `viewAny`, `view`, `create`, `update`, `delete`. Kemampuan `view` mengizinkan tamu membuka konten yang sudah dipublikasikan/tayang; pada `Pengumuman` kebijakan inilah yang menegakkan aturan "hanya tayang dalam periode" termasuk di halaman detail.
+- **Form Request & Validasi (Bahasa Indonesia)**:
+  - `app/Http/Requests/HalamanInformasiRequest.php` beserta `StoreHalamanInformasiRequest` dan `UpdateHalamanInformasiRequest`.
+  - `app/Http/Requests/GlosariumKbgRequest.php` beserta `StoreGlosariumKbgRequest` dan `UpdateGlosariumKbgRequest`: keunikan `istilah` dengan pengabaian baris yang sedang diedit (`glosariumIdSaatIni()`), `kategori` boleh kosong, `definisi` minimal 10 karakter.
+  - `app/Http/Requests/PengumumanRequest.php` beserta `StorePengumumanRequest` dan `UpdatePengumumanRequest`: `akhir_tayang` wajib `after_or_equal:mulai_tayang`.
+- **Service Layer**:
+  - `app/Services/HalamanInformasiService.php`: pembangkitan slug dari judul dengan akhiran `-2`, `-3` bila sudah terpakai, regenerasi slug hanya ketika judul berubah (agar tautan publik yang sudah dibagikan tidak berpindah), dan penghapusan permanen. Modul glosarium dan pengumuman tanpa service karena tidak ada invarian yang menjaga (mengikuti pola `StatusKasusController`).
+- **Controller**:
+  - `app/Http/Controllers/Admin/HalamanInformasiController.php`, `Admin/GlosariumKbgController.php`, `Admin/PengumumanController.php`: CRUD admin dengan pencarian, filter status, dan `paginate(10)->withQueryString()`. Pengumuman mencatat `dibuat_oleh` dari pengguna yang sedang login dan tidak pernah mengubahnya saat update.
+  - `app/Http/Controllers/HalamanInformasiPublikController.php` (akses lewat slug), `GlosariumController.php` (daftar publik A–Z dengan pencarian), `PengumumanPublikController.php` (daftar hanya pengumuman yang sedang tayang).
+- **Database Seeder**:
+  - `database/seeders/HalamanInformasiSeeder.php`: empat halaman terbit (Tentang RuangAman, Visi dan Misi, Panduan Menggunakan Layanan, Kebijakan Privasi) plus satu draft.
+  - `database/seeders/GlosariumKbgSeeder.php`: 13 istilah KBG yang sudah dipublikasikan lintas kategori (Umum, Hukum, Digital, Psikologi, Pendampingan, Layanan) plus satu draft.
+  - `database/seeders/PengumumanSeeder.php`: empat pengumuman yang mewakili seluruh kondisi periode tayang (sedang tayang, belum mulai, sudah berakhir, diarsipkan) dengan `dibuat_oleh` merujuk akun Admin Kasus.
+- **Antarmuka Pengguna (Blade Views)**:
+  - `resources/views/admin/halaman-informasi/*`, `resources/views/admin/glosarium/*`, `resources/views/admin/pengumuman/*`: daftar, formulir tambah/ubah (dipisah lewat `_form.blade.php`), dan detail admin dengan badge status, tautan publik, serta modal konfirmasi hapus.
+  - `resources/views/halaman/show.blade.php`, `resources/views/glosarium/index.blade.php`, `resources/views/pengumuman/index.blade.php`, `resources/views/pengumuman/show.blade.php`: tampilan publik. Konten panjang dirender dengan `{{ }}` + `whitespace-pre-line`, bukan `{!! !!}`, agar bebas XSS.
+- **Pengujian**:
+  - `tests/Feature/Pbi01ManajemenHalamanInformasiTest.php` (12 uji), `tests/Feature/Pbi02ManajemenGlosariumKbgTest.php` (8 uji), `tests/Feature/Pbi03ManajemenPengumumanTest.php` (9 uji): RBAC (tamu, Pelapor, Konselor), CRUD penuh, validasi, pembangkitan slug otomatis dan stabil, penyaringan daftar publik berdasarkan status dan periode tayang, serta `assertDatabaseCount('notifikasi', 0)` sebagai bukti tidak ada notifikasi otomatis.
+
+### Diubah (Changed)
+- `routes/web.php`: tiga resource admin (`halaman-informasi`, `glosarium`, `pengumuman`) di dalam grup `['auth', 'admin.kasus']` ditambah rute publik `/halaman/{slug}`, `/glosarium`, dan `/pengumuman`.
+- `app/Providers/AppServiceProvider.php`: pendaftaran tiga policy serta Gate `kelola-halaman-informasi`, `kelola-glosarium`, dan `kelola-pengumuman`. Nama permission sudah ada di `DatabaseSeeder::PERMISSIONS` dan sudah diberikan kepada Admin Kasus, sehingga tidak ada perubahan data izin.
+- `database/seeders/DatabaseSeeder.php`: memanggil ketiga seeder konten demo setelah `KegiatanEdukasiSeeder`.
+- `resources/views/layouts/app.blade.php`: tautan publik "Glosarium" dan "Pengumuman", dropdown "Tata Kelola Konten" untuk tiga modul admin pada navbar desktop, serta entri yang sama di drawer mobile.
+
+### Diperbaiki (Fixed)
+- `resources/views/layouts/app.blade.php`: memasang kembali komponen `<x-confirm-modal />` yang hilang saat penyelesaian konflik merge pada commit `a6e71ab`. Selama komponen itu tidak ada, seluruh tombol hapus/nonaktifkan di aplikasi (10 view yang melakukan `$dispatch('open-confirm-modal', ...)`) tidak merespons.
+- `app/Http/Controllers/Admin/HalamanInformasiController.php`: nama variabel model pada `show`, `edit`, `update`, dan `destroy` disesuaikan dengan parameter rute `halamanInformasi`. Sebelumnya route binding tidak pernah terpenuhi sehingga controller menerima instance kosong: update dan hapus tampak berhasil (redirect + flash success) tetapi tidak mengubah apa pun di database.
+- `app/Http/Requests/GlosariumKbgRequest.php`: aturan keunikan `istilah` kini benar-benar mengabaikan baris yang sedang diperbarui, sehingga menyimpan ulang istilah tanpa mengubah namanya tidak lagi ditolak.
+
+### Catatan Verifikasi
+- `php artisan test`: 90 lulus, 1 gagal. Gagalnya adalah `Pbi13ManajemenDataKonselorTest::admin_kasus_can_update_konselor_without_changing_owner_account` yang sudah merah sebelum perubahan ini (form request PBI-13 menolak `user_id` non-Konselor, sedangkan pengujian mengirim akun Pelapor).
+- Migrasi dan seluruh seeder diverifikasi pada basis data sqlite sementara (bukan TiDB tim): `migrate --force` lalu `db:seed --force` dua kali menghasilkan 5 halaman, 14 istilah, 4 pengumuman (1 di antaranya dalam periode tayang) dan 0 baris `notifikasi`, sehingga seeder terbukti idempoten dan tidak memicu notifikasi.
+- Alur utama diverifikasi lewat browser terhadap server sementara bersistem sqlite: login Admin Kasus, daftar dan formulir ketiga modul (status 200), pembuatan halaman via form menghasilkan slug `kebijakan-rekaman-sesi` dan halaman publiknya tampil, modal konfirmasi hapus berfungsi sampai flash "berhasil dihapus permanen", dan perubahan istilah glosarium tanpa ganti nama lolos validasi.
+- `public/hot` (penanda Vite HMR, di-gitignore) dihapus karena menunjuk ke dev server port 5173 yang tidak berjalan sehingga `artisan serve` memuat aset dari alamat mati; `npm run build` kembali normal dan aset terpasang dari `public/build`.
 
 ---
 
@@ -87,3 +203,35 @@ Semua perubahan tercatat dalam format standar changelog.
 - `skills-lock.json`: Mengonsolidasikan metadata skill project.
 
 ### Dihapus / Dirapikan (Cleaned / Removed)
+
+## [PKBC-22: PBI-14 Manajemen Jadwal Konseling] - 2026-12-01
+
+### Ditambahkan (Added)
+- **Model & Relasi**:
+  - `app/Models/JadwalKonseling.php`: Model Eloquent tabel `jadwal_konseling` (PK `jadwal_id`) dengan konstanta status (`tersedia`, `dipesan`, `selesai`, `dibatalkan`), metode (`online`, `offline`), relasi `konselor()` dan `pelapor()`, scope `tersedia()`, `mendatang()`, dan `aktifUntukKatalog()`, serta helper `bisaDipesan()`, `bisaDibatalkanPelapor()`, `bisaDibatalkanPetugas()`, `bisaDiselesaikan()`, `bisaDihapusPermanen()`, dan `namaPemesan()` (menampilkan alias pelapor tanpa email).
+- **Otorisasi & Keamanan**:
+  - `app/Policies/JadwalKonselingPolicy.php`: Kebijakan otorisasi untuk pengelolaan slot oleh Admin Kasus (seluruh slot) dan Konselor (hanya slot miliknya sendiri), serta penelusuran katalog, pemesanan, dan pembatalan janji oleh Pelapor (peran tidak berhak mendapat `403 Forbidden`).
+- **Form Request & Validasi (Bahasa Indonesia)**:
+  - `app/Http/Requests/JadwalKonselingRequest.php`, `StoreJadwalKonselingRequest.php`, `UpdateJadwalKonselingRequest.php`: Normalisasi format jam (`H:i:00`), validasi `waktu_selesai` lebih lambat dari `waktu_mulai`, keunikan kombinasi `(konselor_id, tanggal, waktu_mulai)`, penolakan pembukaan slot untuk konselor berstatus `cuti`/`nonaktif`, serta penguncian `konselor_id` otomatis ke profil konselor yang login pada rute konselor.
+- **Service Layer**:
+  - `app/Services/JadwalKonselingService.php`: Pengelolaan slot dalam `DB::transaction()` + `lockForUpdate()` meliputi `buatSlot()`, `perbaruiSlot()`, `pesanSlot()` (anti *double-booking* & pencegahan bentrok waktu pelapor), `batalkanPemesananOlehPelapor()` (mengembalikan slot ke status `tersedia`), `batalkanSlotOlehPetugas()`, `tandaiSelesai()`, dan `hapusPermanen()` (proteksi hapus bila slot sudah dipesan atau memiliki `sesi_konseling`).
+- **Controller**:
+  - `app/Http/Controllers/Admin/JadwalKonselingController.php`: CRUD penuh seluruh slot konselor, filter/pencarian, aksi `batalkan`, `selesai`, dan hapus terkendali.
+  - `app/Http/Controllers/Konselor/JadwalKonselingController.php`: CRUD slot mandiri khusus milik konselor yang sedang login.
+  - `app/Http/Controllers/KonselingController.php`: Katalog pemesanan jadwal (`index`), pemesanan slot (`pesan`), daftar `jadwalSaya`, dan pembatalan janji oleh Pelapor (`batalkan`).
+- **Database Seeder**:
+  - `database/seeders/JadwalKonselingSeeder.php`: Seeder mandiri dan idempoten untuk data demo slot jadwal konseling online/offline (dijalankan terpisah agar uji PBI-13 tetap konsisten).
+- **Antarmuka Pengguna (Blade Views)**:
+  - `resources/views/admin/jadwal-konseling/*` (`index`, `create`, `edit`, `show`, `_form`): Halaman manajemen jadwal konseling untuk Admin Kasus.
+  - `resources/views/konselor/jadwal/*` (`index`, `create`, `edit`, `show`, `_form`): Halaman manajemen jadwal mandiri untuk Konselor.
+  - `resources/views/konseling/index.blade.php` & `jadwal-saya.blade.php`: Katalog pemilihan konselor & slot tersedia (Mockup 4.5.5) serta halaman "Jadwal Konseling Saya" untuk Pelapor.
+- **Pengujian**:
+  - `tests/Feature/Pbi14ManajemenJadwalKonselingTest.php`: Feature test mencakup redirect tamu, RBAC 403 lintas peran, CRUD Admin Kasus & Konselor, isolasi slot antar-konselor, validasi duplikat & rentang jam & status konselor cuti, pemesanan & pencegahan *double-booking*/*overlap* oleh Pelapor, pembatalan janji, proteksi hapus slot terpakai/sesi, dan privasi email.
+
+### Diubah (Changed)
+- `app/Providers/AppServiceProvider.php`: Mendaftarkan `JadwalKonselingPolicy` serta Gate `kelola-jadwal-konseling` dan `pesan-konseling`.
+- `routes/web.php`: Menambahkan rute `admin.jadwal-konseling.*` (Admin Kasus), `konselor.jadwal.*` (Konselor), dan `konseling.*` (Pelapor).
+- `resources/views/layouts/app.blade.php`: Menambahkan tautan navigasi "Jadwal Konseling" (Admin Kasus & Konselor) serta "Pesan Konseling" & "Jadwal Konseling Saya" (Pelapor) pada menu desktop dan drawer mobile.
+
+### Catatan Skema
+- Tidak ada migrasi baru. Struktur tabel `jadwal_konseling` telah tersedia pada `2026_10_29_000013_create_jadwal_konseling_table.php` beserta constraint unik `(konselor_id, tanggal, waktu_mulai)`.

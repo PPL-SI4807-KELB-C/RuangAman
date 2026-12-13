@@ -41,6 +41,7 @@ class ArtikelController extends Controller
                 $query->where('kategori_id', $kategoriId);
             })
             ->latest('updated_at')
+            ->latest('artikel_id')
             ->paginate(10)
             ->withQueryString();
 
