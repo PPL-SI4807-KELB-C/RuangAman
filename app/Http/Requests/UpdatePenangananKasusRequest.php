@@ -31,7 +31,7 @@ class UpdatePenangananKasusRequest extends FormRequest
             'laporan_id' => [
                 'required',
                 'integer',
-                'exists:laporan_kasus,laporan_id',
+                Rule::exists('laporan_kasus', 'laporan_id')->whereNull('deleted_at'),
                 Rule::unique('penanganan_kasus', 'laporan_id')->ignore($penangananId, 'penanganan_id'),
             ],
             'petugas_id' => [

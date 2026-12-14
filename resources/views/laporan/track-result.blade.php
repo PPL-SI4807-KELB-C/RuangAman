@@ -115,12 +115,10 @@
                     </div>
                 @endif
 
-                {{-- Metadata Grid --}}
-                <div class="grid grid-cols-2 gap-6 pt-4 border-t border-neutral-100 text-xs">
-                    <div>
-                        <p class="text-neutral-600 text-[11px]">Alias</p>
-                        <p class="font-medium text-neutral-800 mt-0.5">{{ $laporan->user?->profilPelapor?->alias ?? 'Alias tidak tersedia' }}</p>
-                    </div>
+                {{-- Metadata. Alias pelapor sengaja tidak ditampilkan: halaman ini publik
+                     (siapa pun yang memegang kode bisa membukanya), jadi identitas pelapor
+                     tidak boleh muncul di sini (PBI-17). --}}
+                <div class="pt-4 border-t border-neutral-100 text-xs">
                     <div>
                         <p class="text-neutral-600 text-[11px]">Kategori</p>
                         <p class="font-medium text-neutral-800 mt-0.5">

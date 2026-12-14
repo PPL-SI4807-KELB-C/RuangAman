@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StorePenangananKasusRequest extends FormRequest
 {
@@ -25,7 +26,7 @@ class StorePenangananKasusRequest extends FormRequest
             'laporan_id' => [
                 'required',
                 'integer',
-                'exists:laporan_kasus,laporan_id',
+                Rule::exists('laporan_kasus', 'laporan_id')->whereNull('deleted_at'),
                 'unique:penanganan_kasus,laporan_id',
             ],
             'petugas_id' => [

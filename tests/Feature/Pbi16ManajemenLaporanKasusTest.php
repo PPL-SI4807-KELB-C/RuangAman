@@ -287,18 +287,81 @@ class Pbi16ManajemenLaporanKasusTest extends TestCase
 
     // ---------------------------------------------------------------- delete
 
-    public function test_pelapor_dapat_membatalkan_laporan_pending_beserta_lampirannya(): void
+    public function test_tarik_laporan_menghapus_lunak_dan_menyimpan_lampiran(): void
     {
         $laporan = $this->buatLaporan($this->pelapor);
         $lampiran = $this->buatLampiran($laporan);
 
         $this->actingAs($this->pelapor)
             ->delete(route('laporan.destroy', $laporan))
-            ->assertRedirect(route('laporan.index'));
+            ->assertRedirect(route('laporan.index'))
+            ->assertSessionHas('success', 'Laporan berhasil ditarik.');
 
-        $this->assertDatabaseMissing('laporan_kasus', ['laporan_id' => $laporan->laporan_id]);
-        $this->assertDatabaseMissing('lampiran_laporan', ['lampiran_id' => $lampiran->lampiran_id]);
-        Storage::disk('local')->assertMissing($lampiran->path_privat);
+        // UAT-017: baris tetap ada dengan deleted_at, bukan terhapus permanen.
+        $this->assertSoftDeleted('laporan_kasus', ['laporan_id' => $laporan->laporan_id]);
+        $this->assertDatabaseHas('lampiran_laporan', ['lampiran_id' => $lampiran->lampiran_id]);
+        Storage::disk('local')->assertExists($lampiran->path_privat);
+    }
+
+    public function test_laporan_yang_ditarik_hilang_dari_laporan_saya(): void
+    {
+        $ditarik = $this->buatLaporan($this->pelapor, 'Pending', ['judul' => 'Laporan yang ditarik']);
+        $tetap = $this->buatLaporan($this->pelapor, 'Pending', ['judul' => 'Laporan yang tetap ada']);
+
+        $this->actingAs($this->pelapor)->delete(route('laporan.destroy', $ditarik));
+
+        $this->actingAs($this->pelapor)
+            ->get(route('laporan.index'))
+            ->assertOk()
+            ->assertSee($tetap->kode_laporan)
+            ->assertDontSee($ditarik->kode_laporan);
+
+        $this->actingAs($this->pelapor)->get(route('laporan.show', $ditarik))->assertNotFound();
+    }
+
+    public function test_laporan_yang_ditarik_tidak_bisa_dilacak_publik(): void
+    {
+        $laporan = $this->buatLaporan($this->pelapor);
+        $this->actingAs($this->pelapor)->delete(route('laporan.destroy', $laporan));
+
+        auth()->logout();
+
+        $this->post(route('lacak.cari'), ['kode_laporan' => $laporan->kode_laporan])
+            ->assertRedirect(route('lacak.hasil'));
+
+        $this->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee('tidak ditemukan')
+            ->assertDontSee($laporan->judul);
+    }
+
+    public function test_daftar_laporan_menampilkan_tombol_tarik_laporan(): void
+    {
+        $this->buatLaporan($this->pelapor);
+
+        $this->actingAs($this->pelapor)
+            ->get(route('laporan.index'))
+            ->assertOk()
+            ->assertSee('Tarik laporan')
+            ->assertDontSee('>Batalkan<', false);
+    }
+
+    public function test_laporan_yang_ditarik_tidak_bisa_ditugaskan_admin(): void
+    {
+        $laporan = $this->buatLaporan($this->pelapor);
+        $this->actingAs($this->pelapor)->delete(route('laporan.destroy', $laporan));
+
+        $admin = User::where('email', 'admin@ruangaman.test')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post(route('admin.penanganan-kasus.store'), [
+                'laporan_id' => $laporan->laporan_id,
+                'petugas_id' => $this->konselor->user_id,
+                'tanggal_mulai' => now()->toDateString(),
+            ])
+            ->assertSessionHasErrors('laporan_id');
+
+        $this->assertDatabaseMissing('penanganan_kasus', ['laporan_id' => $laporan->laporan_id]);
     }
 
     public function test_laporan_non_pending_tidak_dapat_dibatalkan(): void

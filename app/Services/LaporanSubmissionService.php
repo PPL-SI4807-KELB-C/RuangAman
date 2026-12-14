@@ -87,12 +87,15 @@ class LaporanSubmissionService
     }
 
     /**
-     * Membatalkan (menghapus) laporan yang masih Pending beserta berkas buktinya.
+     * Menarik laporan yang masih Pending (UAT-017).
+     *
+     * Laporan dihapus lunak: barisnya tetap tersimpan dengan deleted_at sehingga
+     * jejaknya tidak hilang, tetapi laporan tidak lagi muncul di "Laporan saya",
+     * lacak publik, maupun daftar petugas. Lampiran ikut disimpan agar laporan
+     * masih utuh bila perlu dipulihkan oleh admin.
      */
     public function cancel(LaporanKasus $laporan): void
     {
-        $direktori = $this->direktoriLampiran($laporan);
-
         DB::transaction(function () use ($laporan) {
             $terkunci = LaporanKasus::query()
                 ->with('status')
@@ -101,12 +104,8 @@ class LaporanSubmissionService
 
             abort_unless($terkunci->isPending(), 403, 'Laporan tidak lagi berstatus Pending.');
 
-            $terkunci->lampirans()->delete();
             $terkunci->delete();
         });
-
-        // Berkas dihapus setelah transaksi berhasil agar tidak ada berkas hilang bila rollback.
-        Storage::disk('local')->deleteDirectory($direktori);
     }
 
     public function deleteLampiran(LampiranLaporan $lampiran): void
