@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class ProfilPelapor extends Model
 {
@@ -23,6 +24,18 @@ class ProfilPelapor extends Model
         return [
             'preferensi_anonim' => 'boolean',
         ];
+    }
+
+    /**
+     * Membuat alias bawaan "Pelapor-XXXX" yang belum dipakai pelapor lain (PBI-17).
+     */
+    public static function buatAliasBawaan(): string
+    {
+        do {
+            $alias = 'Pelapor-'.Str::upper(Str::random(4));
+        } while (static::query()->where('alias', $alias)->exists());
+
+        return $alias;
     }
 
     public function user(): BelongsTo
