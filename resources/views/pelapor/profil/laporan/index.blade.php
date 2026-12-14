@@ -82,13 +82,13 @@
 
                                         <form method="POST"
                                               action="{{ route('laporan.destroy', $laporan) }}"
-                                              onsubmit="return confirm('Yakin ingin membatalkan dan menghapus laporan ini?');"
+                                              onsubmit="return confirm('Tarik laporan ini? Laporan tidak akan ditinjau dan hilang dari daftar Laporan saya.');"
                                               class="inline">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"
                                                     class="text-red-600 transition hover:text-red-700 hover:underline">
-                                                Batalkan
+                                                Tarik laporan
                                             </button>
                                         </form>
                                     @endif
