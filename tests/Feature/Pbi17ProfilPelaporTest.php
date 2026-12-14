@@ -334,4 +334,34 @@ class Pbi17ProfilPelaporTest extends TestCase
 
         $this->assertNull($laporan->fresh()->user_id);
     }
+
+    // ------------------------------------------------------------ mode anonim di log
+
+    public function test_pesan_pada_laporan_anonim_tidak_membuka_alias_kepada_konselor(): void
+    {
+        $laporan = $this->buatLaporan($this->pelapor, anonim: true);
+        $log = $this->kirimPesanLacak($laporan);
+
+        $this->assertStringNotContainsString('Bintang Laut', $log->aktivitas);
+        $this->assertSame('Pelapor (anonim)', $log->namaPembuatAman());
+
+        foreach ([route('dashboard'), route('log-penanganan.index'), route('log-penanganan.show', $log)] as $url) {
+            $this->actingAs($this->konselor)
+                ->get($url)
+                ->assertOk()
+                ->assertSee('Pelapor (anonim)')
+                ->assertDontSee('Bintang Laut');
+        }
+    }
+
+    public function test_pesan_pada_laporan_tidak_anonim_menampilkan_alias_kepada_konselor(): void
+    {
+        $laporan = $this->buatLaporan($this->pelapor, anonim: false);
+        $this->kirimPesanLacak($laporan);
+
+        $this->actingAs($this->konselor)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Pelapor (Bintang Laut)');
+    }
 }
