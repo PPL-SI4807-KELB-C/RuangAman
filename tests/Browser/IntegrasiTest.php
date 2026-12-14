@@ -69,4 +69,36 @@ class IntegrasiTest extends DuskTestCase
                 ->screenshot('uat060_dashboard_pelapor');
         });
     }
+
+    public function test_uat_061_tombol_keluar_cepat_quick_exit(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->resize(1440, 900)
+                ->logout();
+
+            // 1. Buka halaman mana pun lalu klik tombol Keluar Cepat
+            $browser->visit('/')
+                ->assertSee('Keluar cepat')
+                ->click('button[aria-label*="Keluar cepat"]')
+                ->waitUntil("window.location.hostname.includes('google.com')", 15);
+
+            $hostAfterClick = $browser->script('return window.location.hostname;')[0] ?? '';
+            $this->assertStringContainsString('google.com', (string) $hostAfterClick);
+            $browser->screenshot('uat061_quick_exit_klik');
+
+            // 2. Ulangi dengan menekan Esc dua kali
+            $browser->visit('/')
+                ->assertSee('Keluar cepat');
+
+            $browser->driver->getKeyboard()->sendKeys(WebDriverKeys::ESCAPE);
+            $browser->pause(150);
+            $browser->driver->getKeyboard()->sendKeys(WebDriverKeys::ESCAPE);
+
+            $browser->waitUntil("window.location.hostname.includes('google.com')", 15);
+
+            $hostAfterEsc = $browser->script('return window.location.hostname;')[0] ?? '';
+            $this->assertStringContainsString('google.com', (string) $hostAfterEsc);
+            $browser->screenshot('uat061_quick_exit_esc');
+        });
+    }
 }
