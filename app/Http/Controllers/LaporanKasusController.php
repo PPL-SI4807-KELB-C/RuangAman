@@ -169,7 +169,7 @@ class LaporanKasusController extends Controller
 
         return redirect()
             ->route('laporan.index')
-            ->with('success', 'Laporan berhasil dibatalkan dan dihapus.');
+            ->with('success', 'Laporan berhasil ditarik.');
     }
 
     /**
