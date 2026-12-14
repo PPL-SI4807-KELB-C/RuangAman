@@ -41,7 +41,7 @@ RUN php artisan package:discover --ansi \
     && mkdir -p /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
     && chown -R www-data:www-data storage bootstrap/cache public \
         /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
-        /etc/apache2/ports.conf /etc/apache2/sites-available
+        /etc/apache2 /etc/apache2/ports.conf /etc/apache2/sites-available
 
 ENV PORT=8080
 EXPOSE 8080
