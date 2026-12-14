@@ -131,7 +131,26 @@ class LogPenanganan extends Model
      */
     public function namaPembuatAman(): string
     {
-        return $this->user?->nama_tampilan ?: 'Sistem RuangAman';
+        $pembuat = $this->user;
+
+        if ($pembuat === null) {
+            // user_id menjadi NULL bila akun pembuatnya dihapus (UAT-021).
+            return $this->isSistem() ? 'Sistem RuangAman' : 'Akun dihapus';
+        }
+
+        // Log yang ditulis pelapor pemilik laporan (mis. pesan dari halaman lacak)
+        // tidak boleh membuka alias pelapor bila laporannya memakai mode anonim (PBI-17).
+        $laporan = $this->laporanKasus ?? $this->penangananKasus?->laporanKasus;
+
+        if ($laporan !== null && (int) $laporan->user_id === (int) $pembuat->user_id) {
+            if ($laporan->mode_anonim) {
+                return 'Pelapor (anonim)';
+            }
+
+            return 'Pelapor ('.($pembuat->profilPelapor?->alias ?? $pembuat->nama_tampilan).')';
+        }
+
+        return $pembuat->nama_tampilan ?: 'Sistem RuangAman';
     }
 
     public function peranPembuatLabel(): string

@@ -99,6 +99,8 @@ Route::middleware(['auth', 'pelapor'])->group(function () {
     Route::controller(ProfilPelaporController::class)->prefix('profil-pelapor')->name('profil-pelapor.')->group(function () {
         Route::get('/', 'edit')->name('edit');
         Route::put('/', 'update')->name('update');
+        Route::post('/reset-alias', 'resetAlias')->name('reset-alias');
+        Route::delete('/', 'destroy')->name('destroy');
     });
 
     // PBI-16: Manajemen Laporan Kasus (Detail, Edit, Batalkan, & Lampiran Privat)
