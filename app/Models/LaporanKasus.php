@@ -6,9 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LaporanKasus extends Model
 {
+    // Laporan yang ditarik pelapor tetap tersimpan sebagai jejak (UAT-017).
+    use SoftDeletes;
+
     /** Email akun anonim bersama peninggal laporan yang dulu dibuat tanpa login. */
     public const AKUN_ANONIM_BERSAMA = 'tamu@ruangaman.test';
 
