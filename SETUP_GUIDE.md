@@ -2,13 +2,13 @@
 
 ## ✅ Konfigurasi Database Sudah Selesai
 
-File `.env` sudah dibuat dengan kredensial TiDB Cloud:
+Salin `.env.example` menjadi `.env`, lalu isi kredensial TiDB Cloud. Username dan password dibagikan lewat grup WA, jangan di-commit:
 ```
-DB_HOST=gateway01.ap-southeast-1.prod.aws.tidbcloud.com
+DB_HOST=<ISI_HOST_TIDB_DARI_GRUP_WA>
 DB_PORT=4000
 DB_DATABASE=ruangaman
-DB_USERNAME=n5FPq1gszYzvgNw.root
-DB_PASSWORD=ATnA88fuduu8m5dr
+DB_USERNAME=<ISI_USERNAME_DARI_GRUP_WA>
+DB_PASSWORD=<ISI_PASSWORD_DARI_GRUP_WA>
 MYSQL_ATTR_SSL_CA=cacert.pem
 ```
 

@@ -164,7 +164,7 @@ Basis data RuangAman dirancang dengan prinsip **independensi modul**: *setiap PB
    DB_HOST=gateway01.ap-southeast-1.prod.aws.tidbcloud.com
    DB_PORT=4000
    DB_DATABASE=ruangaman
-   DB_USERNAME=n5FPq1gszYzvgNw.root
+   DB_USERNAME=<ISI_USERNAME_DARI_GRUP_WA>
    DB_PASSWORD=<ISI_PASSWORD_DARI_GRUP_WA>
    MYSQL_ATTR_SSL_CA=cacert.pem
    ```
