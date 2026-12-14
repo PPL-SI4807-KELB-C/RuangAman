@@ -37,9 +37,20 @@ COPY --from=vendor /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
 
 RUN php artisan package:discover --ansi \
-    && chown -R www-data:www-data storage bootstrap/cache \
-    && chmod +x docker/entrypoint.sh
+    && chmod +x docker/entrypoint.sh \
+    && mkdir -p /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chown -R www-data:www-data storage bootstrap/cache public \
+        /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+        /etc/apache2/ports.conf /etc/apache2/sites-available
 
 ENV PORT=8080
 EXPOSE 8080
+
+# Jalankan sebagai pengguna non-root (Trivy DS-0002). Port 8080 > 1024 sehingga
+# Apache tidak butuh hak root.
+USER www-data
+
+# Trivy DS-0026: cek kesehatan lewat endpoint /up bawaan Laravel.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/up" || exit 1
 ENTRYPOINT ["docker/entrypoint.sh"]
