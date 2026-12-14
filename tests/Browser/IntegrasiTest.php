@@ -3,6 +3,8 @@
 namespace Tests\Browser;
 
 use App\Models\KegiatanEdukasi;
+use App\Models\LaporanKasus;
+use App\Models\StatusKasus;
 use App\Models\User;
 use Carbon\Carbon;
 use Facebook\WebDriver\WebDriverKeys;
@@ -12,7 +14,9 @@ use Tests\DuskTestCase;
 
 /**
  * Strategi pengujian (E2E, black-box) untuk Integrasi Bersama (PKBC-8).
- * Partisi pengujian mengikuti UAT Test Cases (UAT-060 s.d. UAT-063):
+ * Partisi pengujian mengikuti UAT Test Cases (UAT-018, UAT-060 s.d. UAT-063):
+ *  - UAT-018: Pelacakan publik /lacak tanpa login hanya menampilkan kode, status,
+ *    dan waktu pembaruan tanpa membocorkan kronologi, alias, kategori, atau lampiran (FR-14).
  *  - UAT-060: Login Admin Kasus, Konselor, dan Pelapor bergantian lalu buka /dashboard
  *    untuk memastikan statistik sesuai peran tampil tanpa error.
  *  - UAT-061: Pengguna publik memicu tombol Keluar Cepat dengan klik dan dengan menekan
@@ -29,6 +33,70 @@ class IntegrasiTest extends DuskTestCase
 
     /** Jalankan DatabaseSeeder setelah migrasi agar akun, laporan, jadwal, dan kegiatan uji tersedia. */
     protected $seed = true;
+
+    public function test_uat_018_lacak_laporan_publik_hanya_menampilkan_status(): void
+    {
+        $pelapor = User::query()->where('email', 'pelapor@ruangaman.test')->firstOrFail();
+        $statusPending = StatusKasus::query()->where('nama_status', 'Pending')->firstOrFail();
+
+        $kodeLacak = 'RA-2026-UAT018';
+        $kronologiSensitif = 'Kronologi sensitif rahasia pelapor UAT-018 tidak boleh tampil di halaman lacak publik.';
+
+        LaporanKasus::query()->create([
+            'user_id' => $pelapor->user_id,
+            'status_id' => $statusPending->status_id,
+            'kode_laporan' => $kodeLacak,
+            'judul' => 'Laporan Uji Lacak UAT-018',
+            'kategori_kekerasan' => 'Siber',
+            'lokasi_kejadian' => 'Kampus Barat',
+            'kronologi' => $kronologiSensitif,
+            'waktu_kejadian' => now()->subDay(),
+            'tingkat_urgensi' => 'sedang',
+            'mode_anonim' => true,
+        ]);
+
+        $this->browse(function (Browser $browser) use ($kodeLacak, $kronologiSensitif) {
+            // 1. Buka /lacak tanpa login
+            $browser->resize(1440, 900)
+                ->logout()
+                ->visit('/lacak')
+                ->assertSee('Lacak laporan');
+
+            // 2. Masukkan kode lacak
+            $browser->type('kode_laporan', $kodeLacak)
+                ->press('Periksa status')
+                ->waitForLocation('/lacak/hasil')
+                ->assertSee($kodeLacak)
+                ->assertSee('Menunggu peninjauan')
+                ->screenshot('uat018_lacak_publik_hasil');
+
+            // 3. Amati isi hasil: hanya kode, status, dan waktu pembaruan yang tampil (FR-14)
+            $pageSource = $browser->driver->getPageSource();
+            $bodyText = (string) ($browser->script('return document.body.innerText;')[0] ?? '');
+
+            $bocor = [];
+            if (str_contains($pageSource, $kronologiSensitif)) {
+                $bocor[] = 'kronologi (ada di HTML publik)';
+            }
+            if (str_contains($bodyText, 'Bintang Laut')) {
+                $bocor[] = 'alias pelapor (Bintang Laut)';
+            }
+            if (str_contains($bodyText, 'Kekerasan digital')) {
+                $bocor[] = 'kategori kekerasan (Kekerasan digital)';
+            }
+            if (str_contains($bodyText, 'Lampiran pendukung')) {
+                $bocor[] = 'info lampiran pendukung';
+            }
+            if (str_contains($bodyText, 'Pesan dari tim pendamping')) {
+                $bocor[] = 'kotak/form pesan tim pendamping';
+            }
+
+            $this->assertEmpty(
+                $bocor,
+                'Halaman /lacak publik melanggar FR-14 (seharusnya hanya kode, status, dan waktu pembaruan). Data tambahan yang ikut tampil: '.implode(', ', $bocor).'.'
+            );
+        });
+    }
 
     public function test_uat_060_dashboard_statistik_tiga_peran(): void
     {
