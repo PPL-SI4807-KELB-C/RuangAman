@@ -244,4 +244,18 @@ class BatasRoleDanDashboardTest extends TestCase
             'status' => 'aktif',
         ]);
     }
+
+    public function test_halaman_lacak_publik_tidak_menampilkan_alias_pelapor(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEALIASPUBLIK');
+        $alias = $this->pelaporUser->profilPelapor->alias;
+
+        $this->post(route('lacak.cari'), ['kode_laporan' => $laporan->kode_laporan])
+            ->assertRedirect(route('lacak.hasil'));
+
+        $this->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kode_laporan)
+            ->assertDontSee($alias);
+    }
 }
