@@ -52,3 +52,7 @@ skills-lock.json
 # Laravel Dusk (database & env lokal, jangan di-commit)
 .env.dusk.local
 /database/dusk.sqlite
+
+# Database SQLite lokal dan env Dusk tidak boleh masuk repo
+/database/*.sqlite
+.env.dusk.local
