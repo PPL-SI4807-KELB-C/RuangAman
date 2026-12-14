@@ -257,7 +257,9 @@ class LaporanKasusController extends Controller
             'penanganan_id' => $laporan->penangananKasus?->penanganan_id,
             'user_id' => Auth::id() ?? $laporan->user_id,
             'jenis_log' => 'manual_catatan',
-            'aktivitas' => 'Pesan dari ' . (Auth::check() ? Auth::user()->nama_tampilan : 'Pelapor (Anonim)') . ': ' . $request->input('pesan'),
+            // Nama pengirim tidak ditulis ke teks log agar mode anonim tetap terjaga (PBI-17).
+            // Identitas pembuat ditampilkan lewat LogPenanganan::namaPembuatAman().
+            'aktivitas' => 'Pesan dari pelapor: ' . $request->input('pesan'),
             'waktu' => now(),
             'created_at' => now(),
         ]);
