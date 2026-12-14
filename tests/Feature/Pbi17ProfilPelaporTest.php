@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ProfilPelapor;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -119,5 +120,85 @@ class Pbi17ProfilPelaporTest extends TestCase
                 'kontak_opsional' => str_repeat('x', 101),
             ])
             ->assertSessionHasErrors('kontak_opsional');
+    }
+
+    private function buatPelaporLain(string $alias): User
+    {
+        $user = User::create([
+            'role_id' => Role::where('nama_role', 'Pelapor')->value('role_id'),
+            'nama_tampilan' => $alias,
+            'email' => 'lain-'.uniqid().'@ruangaman.test',
+            'password_hash' => 'password',
+            'status' => 'aktif',
+        ]);
+
+        ProfilPelapor::create([
+            'user_id' => $user->user_id,
+            'alias' => $alias,
+            'preferensi_anonim' => true,
+        ]);
+
+        return $user;
+    }
+
+    // ------------------------------------------------------------ alias unik
+
+    public function test_alias_tidak_boleh_sama_dengan_alias_pelapor_lain(): void
+    {
+        $this->buatPelaporLain('Camar Biru');
+
+        $this->actingAs($this->pelapor)
+            ->put(route('profil-pelapor.update'), ['alias' => 'Camar Biru'])
+            ->assertSessionHasErrors('alias');
+
+        $this->assertSame(
+            'Bintang Laut',
+            ProfilPelapor::where('user_id', $this->pelapor->user_id)->value('alias')
+        );
+    }
+
+    public function test_pelapor_boleh_menyimpan_ulang_alias_miliknya_sendiri(): void
+    {
+        $this->actingAs($this->pelapor)
+            ->put(route('profil-pelapor.update'), ['alias' => 'Bintang Laut'])
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_registrasi_menolak_alias_yang_sudah_dipakai(): void
+    {
+        $this->post(route('register'), [
+            'alias' => 'Bintang Laut',
+            'email' => 'baru@ruangaman.test',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertSessionHasErrors('alias');
+
+        $this->assertDatabaseMissing('users', ['email' => 'baru@ruangaman.test']);
+    }
+
+    // ------------------------------------------------------------ reset alias
+
+    public function test_pelapor_dapat_mereset_alias_ke_alias_bawaan(): void
+    {
+        ProfilPelapor::where('user_id', $this->pelapor->user_id)
+            ->update(['kontak_opsional' => '@bintang', 'preferensi_anonim' => false]);
+
+        $this->actingAs($this->pelapor)
+            ->post(route('profil-pelapor.reset-alias'))
+            ->assertRedirect(route('profil-pelapor.edit'))
+            ->assertSessionHas('success');
+
+        $profil = ProfilPelapor::where('user_id', $this->pelapor->user_id)->firstOrFail();
+        $this->assertMatchesRegularExpression('/^Pelapor-[A-Z0-9]{4}$/', $profil->alias);
+        $this->assertSame($profil->alias, $this->pelapor->fresh()->nama_tampilan);
+
+        // Data lain di profil tidak ikut direset.
+        $this->assertSame('@bintang', $profil->kontak_opsional);
+        $this->assertFalse($profil->preferensi_anonim);
+    }
+
+    public function test_non_pelapor_tidak_dapat_mereset_alias(): void
+    {
+        $this->actingAs($this->konselor)->post(route('profil-pelapor.reset-alias'))->assertForbidden();
     }
 }
