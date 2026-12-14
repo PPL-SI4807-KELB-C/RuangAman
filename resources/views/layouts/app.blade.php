@@ -28,14 +28,14 @@
 
     {{-- Navigation Header (Figma Exact) --}}
     <header class="w-full border-b border-neutral-200 bg-white sticky top-0 z-40" x-data="{ mobileMenuOpen: false }">
-        <div class="mx-auto max-w-6xl flex items-center justify-between gap-6 px-4 sm:px-6 py-4">
+        <div class="mx-auto max-w-screen-2xl flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6 py-4">
             {{-- Logo --}}
             <a href="{{ url('/') }}" class="shrink-0 whitespace-nowrap rounded hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2" aria-label="RuangAman — beranda">
                 <x-logo />
             </a>
 
             {{-- Center Navigation Links --}}
-            <nav class="hidden xl:flex items-center gap-4 text-sm font-medium text-neutral-600" aria-label="Navigasi utama">
+            <nav class="hidden min-[1360px]:flex items-center gap-4 text-sm font-medium text-neutral-600" aria-label="Navigasi utama">
                 <a href="{{ url('/') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors">Beranda</a>
                 <a href="{{ url('/#layanan') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors">Layanan</a>
                 @auth
@@ -46,10 +46,21 @@
                 <a href="{{ route('lacak.form') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('lacak.*') ? 'text-neutral-900 font-semibold' : '' }}">Lacak laporan</a>
                 <a href="{{ route('artikel.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('artikel.*') ? 'text-neutral-900 font-semibold' : '' }}">Artikel</a>
                 <a href="{{ route('kegiatan.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('kegiatan.*') ? 'text-neutral-900 font-semibold' : '' }}">Kegiatan</a>
-                <a href="{{ route('instansi.publik') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('instansi.publik') ? 'text-neutral-900 font-semibold' : '' }}">Instansi bantuan</a>
-                <a href="{{ route('glosarium.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('glosarium.*') ? 'text-neutral-900 font-semibold' : '' }}">Glosarium</a>
-                <a href="{{ route('pengumuman.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('pengumuman.*') ? 'text-neutral-900 font-semibold' : '' }}">Pengumuman</a>
-                <a href="{{ route('faq.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('faq.*') ? 'text-neutral-900 font-semibold' : '' }}">Pusat bantuan</a>
+<div class="relative shrink-0" x-data="{ lainnyaOpen: false }" @click.outside="lainnyaOpen = false" @keydown.escape.window="lainnyaOpen = false">
+                    <button type="button" @click="lainnyaOpen = !lainnyaOpen" :aria-expanded="lainnyaOpen.toString()"
+                        class="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-neutral-600 transition-colors hover:text-neutral-900 {{ request()->routeIs('instansi.publik', 'glosarium.*', 'pengumuman.*', 'faq.*') ? 'text-neutral-900 font-semibold' : '' }}">
+                        <span>Lainnya</span>
+                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                    <div x-show="lainnyaOpen" x-cloak x-transition class="absolute left-0 z-50 mt-2 w-56 rounded-xl border border-neutral-200/70 bg-white p-1.5 shadow-lg">
+                        <a href="{{ route('instansi.publik') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('instansi.publik') ? 'text-neutral-900 font-semibold' : '' }}">Instansi bantuan</a>
+                        <a href="{{ route('glosarium.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('glosarium.*') ? 'text-neutral-900 font-semibold' : '' }}">Glosarium</a>
+                        <a href="{{ route('pengumuman.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('pengumuman.*') ? 'text-neutral-900 font-semibold' : '' }}">Pengumuman</a>
+                        <a href="{{ route('faq.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('faq.*') ? 'text-neutral-900 font-semibold' : '' }}">Pusat bantuan</a>
+                    </div>
+                </div>
 
                 @can('admin-kasus')
                     <div class="h-4 w-px shrink-0 bg-neutral-300"></div>
@@ -88,7 +99,7 @@
             </nav>
 
             {{-- Right Actions: Auth Status & Quick Exit Button --}}
-            <div class="flex shrink-0 items-center gap-4">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                 @auth
                     @can('kelola-notifikasi')
                         {{-- PBI-18: Lonceng Notifikasi --}}
@@ -111,7 +122,7 @@
                             @endif
                         </a>
                     @endcan
-                    <div class="relative hidden xl:block" x-data="{ akunMenuOpen: false }" @click.outside="akunMenuOpen = false">
+                    <div class="relative hidden min-[1360px]:block" x-data="{ akunMenuOpen: false }" @click.outside="akunMenuOpen = false">
                         <button type="button" @click="akunMenuOpen = !akunMenuOpen" :aria-expanded="akunMenuOpen.toString()" aria-label="Menu akun"
                             class="inline-flex items-center gap-2 whitespace-nowrap text-xs font-medium text-neutral-700 transition-colors hover:text-neutral-900">
                             <span class="h-2 w-2 shrink-0 rounded-full bg-brand-600"></span>
@@ -168,7 +179,7 @@
                 <x-quick-exit />
 
                 {{-- Mobile Menu Toggle --}}
-                <button type="button" class="relative rounded-md p-2 text-neutral-600 hover:bg-neutral-100 xl:hidden" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen.toString()" aria-label="Buka menu">
+                <button type="button" class="relative rounded-md p-2 text-neutral-600 hover:bg-neutral-100 min-[1360px]:hidden" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen.toString()" aria-label="Buka menu">
                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                         <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -186,7 +197,7 @@
         </div>
 
         {{-- Mobile Menu --}}
-        <div x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="border-t border-neutral-100 bg-white xl:hidden" x-cloak>
+        <div x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="border-t border-neutral-100 bg-white min-[1360px]:hidden" x-cloak>
             <div class="space-y-1 px-4 py-3">
                 <a href="{{ url('/') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Beranda</a>
                 <a href="{{ url('/#layanan') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Layanan</a>
