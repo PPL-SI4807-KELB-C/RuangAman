@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateProfilPelaporRequest extends FormRequest
 {
@@ -17,9 +18,20 @@ class UpdateProfilPelaporRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'alias' => ['required', 'string', 'max:100'],
+            // Alias unik antarpelapor agar petugas tidak tertukar saat menangani laporan.
+            'alias' => [
+                'required', 'string', 'max:100',
+                Rule::unique('profil_pelapor', 'alias')->ignore($this->user()?->user_id, 'user_id'),
+            ],
             'kontak_opsional' => ['nullable', 'string', 'max:100'],
             'preferensi_anonim' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'alias.unique' => 'Alias ini sudah dipakai pelapor lain. Silakan pilih alias lain.',
         ];
     }
 

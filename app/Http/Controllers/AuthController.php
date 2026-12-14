@@ -51,8 +51,10 @@ class AuthController extends Controller
         $data = $request->validate([
             'nama_tampilan' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'alias' => ['required', 'string', 'max:100'],
+            'alias' => ['required', 'string', 'max:100', 'unique:profil_pelapor,alias'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+        ], [
+            'alias.unique' => 'Alias ini sudah dipakai pelapor lain. Silakan pilih alias lain.',
         ]);
 
         $rolePelapor = Role::query()->where('nama_role', 'Pelapor')->firstOrFail();
