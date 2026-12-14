@@ -104,6 +104,27 @@
                 </button>
             </div>
         </form>
+
+        {{-- Reset alias (PBI-17) --}}
+        <div class="mt-8 border-t border-slate-100 pt-6">
+            <h2 class="text-base font-semibold text-slate-900">Reset alias</h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Ganti alias Anda dengan alias acak, misalnya <span class="font-mono">Pelapor-7KQ2</span>.
+                Kontak tambahan dan preferensi mode anonim tidak berubah.
+            </p>
+            <button type="button"
+                    @click="$dispatch('open-confirm-modal', {{ Js::from([
+                        'title' => 'Reset alias',
+                        'message' => 'Alias Anda saat ini (“' . $profil->alias . '”) akan diganti dengan alias acak. Lanjutkan?',
+                        'action' => route('profil-pelapor.reset-alias'),
+                        'method' => 'POST',
+                        'confirmText' => 'Ya, reset alias',
+                        'confirmVariant' => 'brand',
+                    ]) }})"
+                    class="mt-4 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
+                Reset alias
+            </button>
+        </div>
     </div>
 </div>
 

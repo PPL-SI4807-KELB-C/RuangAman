@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateProfilPelaporRequest;
 use App\Models\ProfilPelapor;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +16,10 @@ class ProfilPelaporController extends Controller
         $profil = ProfilPelapor::firstOrCreate(
             ['user_id' => $user->user_id],
             [
-                'alias' => $user->nama_tampilan,
+                // Alias wajib unik; pakai alias bawaan bila nama tampilan sudah dipakai pelapor lain.
+                'alias' => ProfilPelapor::where('alias', $user->nama_tampilan)->exists()
+                    ? ProfilPelapor::buatAliasBawaan()
+                    : $user->nama_tampilan,
                 'kontak_opsional' => null,
                 'preferensi_anonim' => true,
             ]
@@ -47,5 +51,28 @@ class ProfilPelaporController extends Controller
         return redirect()
             ->route('profil-pelapor.edit')
             ->with('success', 'Profil alias dan preferensi mode anonim berhasil disimpan.');
+    }
+
+    /**
+     * Mengembalikan alias ke nilai bawaan "Pelapor-XXXX".
+     * Kontak opsional dan preferensi anonim tidak berubah.
+     */
+    public function resetAlias(): RedirectResponse
+    {
+        $user = Auth::user();
+        $alias = ProfilPelapor::buatAliasBawaan();
+
+        DB::transaction(function () use ($user, $alias) {
+            ProfilPelapor::updateOrCreate(
+                ['user_id' => $user->user_id],
+                ['alias' => $alias]
+            );
+
+            $user->update(['nama_tampilan' => $alias]);
+        });
+
+        return redirect()
+            ->route('profil-pelapor.edit')
+            ->with('success', "Alias berhasil direset menjadi {$alias}.");
     }
 }
