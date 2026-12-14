@@ -45,11 +45,12 @@
                        value="{{ old('alias', $profil->alias ?? $user->nama_tampilan) }}"
                        required
                        minlength="3"
-                       maxlength="50"
+                       maxlength="100"
                        placeholder="Contoh: Bintang Laut"
                        class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200">
                 <p class="mt-1.5 text-xs text-slate-500">
                     Nama samaran ini ditampilkan di bilah navigasi dan digunakan untuk melindungi identitas asli Anda.
+                    Alias tidak boleh sama dengan alias pelapor lain.
                 </p>
             </div>
 
