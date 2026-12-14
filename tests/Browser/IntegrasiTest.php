@@ -178,4 +178,64 @@ class IntegrasiTest extends DuskTestCase
             );
         });
     }
+
+    public function test_uat_063_waktu_ditampilkan_dalam_wib(): void
+    {
+        $pelapor = User::query()->where('email', 'pelapor@ruangaman.test')->firstOrFail();
+        $admin = User::query()->where('email', 'admin@ruangaman.test')->firstOrFail();
+
+        $kegiatan = KegiatanEdukasi::query()
+            ->where('status', KegiatanEdukasi::STATUS_TAYANG)
+            ->orderBy('kegiatan_id')
+            ->firstOrFail();
+
+        $this->browse(function (Browser $browser) use ($pelapor, $admin, $kegiatan) {
+            // 1. Pelapor mendaftar kegiatan pada jam lokal saat ini (WIB)
+            $waktuDaftarWib = Carbon::now('Asia/Jakarta');
+
+            $browser->resize(1440, 900)
+                ->loginAs($pelapor)
+                ->visit('/edukasi/'.$kegiatan->kegiatan_id)
+                ->assertSee($kegiatan->judul)
+                ->press('Daftar sekarang')
+                ->waitForText('Ya, Daftar Sekarang')
+                ->press('Ya, Daftar Sekarang')
+                ->waitForText('Status pendaftaran Anda')
+                ->screenshot('uat063_pendaftaran_kegiatan');
+
+            $waktuSelesaiWib = Carbon::now('Asia/Jakarta');
+
+            // 2. Bandingkan jam tercatat pendaftaran pada tampilan aplikasi dengan jam lokal WIB
+            $browser->loginAs($admin)
+                ->visit('/admin/kegiatan-edukasi/'.$kegiatan->kegiatan_id)
+                ->assertSee($kegiatan->judul)
+                ->screenshot('uat063_waktu_tercatat_wib');
+
+            $teksHalaman = (string) ($browser->script('return document.body.innerText;')[0] ?? '');
+            $jamDiharapkan = array_values(array_unique([
+                $waktuDaftarWib->format('H:i').' WIB',
+                $waktuSelesaiWib->format('H:i').' WIB',
+            ]));
+
+            $cocokWib = false;
+            foreach ($jamDiharapkan as $jam) {
+                if (str_contains($teksHalaman, $jam)) {
+                    $cocokWib = true;
+                    break;
+                }
+            }
+
+            $jamTercatat = preg_match('/\d{2}\s+\w+\s+\d{4},\s+\d{2}:\d{2}\s+WIB/', $teksHalaman, $m) ? $m[0] : 'tidak ditemukan';
+
+            $this->assertTrue(
+                $cocokWib,
+                sprintf(
+                    'Jam pendaftaran tercatat tidak sesuai jam lokal WIB. Diharapkan: %s, aktual tampil di halaman: %s (config app.timezone=%s).',
+                    implode(' atau ', $jamDiharapkan),
+                    $jamTercatat,
+                    config('app.timezone')
+                )
+            );
+        });
+    }
 }
