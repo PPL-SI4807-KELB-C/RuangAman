@@ -155,7 +155,7 @@
                                     <p class="text-sm leading-relaxed text-neutral-800">{{ $log->aktivitas }}</p>
                                     <p class="mt-1 text-[11px] text-neutral-600">
                                         {{ $log->waktu?->translatedFormat('d M Y H:i') }}
-                                        &bull; {{ $log->user?->nama_tampilan ?? 'Sistem' }}
+                                        &bull; {{ $log->namaPembuatAman() }}
                                         &bull; {{ $log->laporanKasus?->kode_laporan ?? '-' }}
                                     </p>
                                 </li>

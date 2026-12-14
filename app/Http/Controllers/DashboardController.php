@@ -96,7 +96,7 @@ class DashboardController extends Controller
                     ->limit(5)
                     ->get(),
             'aktivitasTerbaru' => LogPenanganan::query()
-                ->with(['laporanKasus', 'user'])
+                ->with(['laporanKasus', 'user.profilPelapor'])
                 ->whereIn('laporan_id', $laporanSaya)
                 ->orderByDesc('waktu')
                 ->limit(5)
