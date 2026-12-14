@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\LaporanKasus;
+use App\Models\LogPenanganan;
+use App\Models\PenangananKasus;
 use App\Models\ProfilPelapor;
 use App\Models\Role;
+use App\Models\StatusKasus;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -200,5 +204,134 @@ class Pbi17ProfilPelaporTest extends TestCase
     public function test_non_pelapor_tidak_dapat_mereset_alias(): void
     {
         $this->actingAs($this->konselor)->post(route('profil-pelapor.reset-alias'))->assertForbidden();
+    }
+
+    private function buatLaporan(User $user, bool $anonim): LaporanKasus
+    {
+        return LaporanKasus::create([
+            'user_id' => $user->user_id,
+            'status_id' => StatusKasus::where('nama_status', 'Pending')->value('status_id'),
+            'kode_laporan' => 'RA-TEST-'.strtoupper(substr(md5(uniqid('', true)), 0, 6)),
+            'judul' => 'Laporan uji',
+            'kategori_kekerasan' => 'Psikis',
+            'lokasi_kejadian' => 'Kampus',
+            'kronologi' => 'Kronologi kejadian untuk keperluan pengujian.',
+            'waktu_kejadian' => now()->subDay(),
+            'tingkat_urgensi' => 'sedang',
+            'mode_anonim' => $anonim,
+        ]);
+    }
+
+    private function kirimPesanLacak(LaporanKasus $laporan): LogPenanganan
+    {
+        PenangananKasus::firstOrCreate(
+            ['laporan_id' => $laporan->laporan_id],
+            ['petugas_id' => $this->konselor->user_id, 'tanggal_mulai' => now()->toDateString()]
+        );
+
+        $this->actingAs($this->pelapor)
+            ->post(route('lacak.pesan'), [
+                'kode_laporan' => $laporan->kode_laporan,
+                'pesan' => 'Saya ingin bertanya soal jadwal.',
+            ])
+            ->assertRedirect(route('lacak.hasil'));
+
+        return LogPenanganan::where('laporan_id', $laporan->laporan_id)->latest('log_id')->firstOrFail();
+    }
+
+    // ------------------------------------------------------------ hapus akun (UAT-021)
+
+    public function test_halaman_profil_menampilkan_tombol_hapus_akun_dan_reset_alias(): void
+    {
+        $this->actingAs($this->pelapor)
+            ->get(route('profil-pelapor.edit'))
+            ->assertOk()
+            ->assertSee('Hapus akun')
+            ->assertSee('Reset alias');
+    }
+
+    public function test_hapus_akun_membutuhkan_kata_sandi_yang_benar(): void
+    {
+        $this->actingAs($this->pelapor)
+            ->delete(route('profil-pelapor.destroy'), ['password' => 'salah-sandi'])
+            ->assertSessionHasErrors('password');
+
+        $this->assertDatabaseHas('users', ['user_id' => $this->pelapor->user_id]);
+        $this->assertAuthenticatedAs($this->pelapor);
+    }
+
+    public function test_non_pelapor_tidak_dapat_menghapus_akun_lewat_profil_pelapor(): void
+    {
+        $this->actingAs($this->konselor)
+            ->delete(route('profil-pelapor.destroy'), ['password' => 'password'])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', ['user_id' => $this->konselor->user_id]);
+    }
+
+    public function test_hapus_akun_menghapus_akun_dan_profil_tetapi_laporan_tetap_ada_secara_anonim(): void
+    {
+        $laporanTerbuka = $this->buatLaporan($this->pelapor, anonim: false);
+        $laporanAnonim = $this->buatLaporan($this->pelapor, anonim: true);
+
+        $this->actingAs($this->pelapor)
+            ->delete(route('profil-pelapor.destroy'), ['password' => 'password'])
+            ->assertRedirect('/')
+            ->assertSessionHas('status');
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['user_id' => $this->pelapor->user_id]);
+        $this->assertDatabaseMissing('profil_pelapor', ['user_id' => $this->pelapor->user_id]);
+
+        // Laporan lama tetap tersimpan, tanpa pemilik, dan semuanya anonim.
+        foreach ([$laporanTerbuka, $laporanAnonim] as $laporan) {
+            $laporan = $laporan->fresh();
+            $this->assertNotNull($laporan);
+            $this->assertNull($laporan->user_id);
+            $this->assertTrue($laporan->mode_anonim);
+        }
+    }
+
+    public function test_akun_yang_pernah_mengirim_pesan_tetap_bisa_dihapus(): void
+    {
+        $laporan = $this->buatLaporan($this->pelapor, anonim: false);
+        $log = $this->kirimPesanLacak($laporan);
+
+        $this->actingAs($this->pelapor)
+            ->delete(route('profil-pelapor.destroy'), ['password' => 'password'])
+            ->assertRedirect('/');
+
+        $log = $log->fresh();
+        $this->assertNotNull($log);
+        $this->assertNull($log->user_id);
+        $this->assertSame('Akun dihapus', $log->namaPembuatAman());
+        $this->assertStringNotContainsString('Bintang Laut', $log->aktivitas);
+    }
+
+    public function test_akun_yang_dihapus_tidak_bisa_masuk_lagi(): void
+    {
+        $this->actingAs($this->pelapor)
+            ->delete(route('profil-pelapor.destroy'), ['password' => 'password']);
+
+        $this->post('/login', ['email' => 'pelapor@ruangaman.test', 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_laporan_tanpa_pemilik_tidak_bisa_ditautkan_ke_akun_lain(): void
+    {
+        $laporan = $this->buatLaporan($this->pelapor, anonim: true);
+
+        $this->actingAs($this->pelapor)
+            ->delete(route('profil-pelapor.destroy'), ['password' => 'password']);
+
+        $peminta = $this->buatPelaporLain('Elang Laut');
+
+        $this->actingAs($peminta)
+            ->post(route('lacak.tautkan'), ['kode_laporan' => $laporan->kode_laporan])
+            ->assertSessionHas('error');
+
+        $this->assertNull($laporan->fresh()->user_id);
     }
 }
