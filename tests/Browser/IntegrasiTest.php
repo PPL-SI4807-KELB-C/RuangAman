@@ -101,4 +101,81 @@ class IntegrasiTest extends DuskTestCase
             $browser->screenshot('uat061_quick_exit_esc');
         });
     }
+
+    public function test_uat_062_header_responsif_1440px_dan_360px(): void
+    {
+        $admin = User::query()->where('email', 'admin@ruangaman.test')->firstOrFail();
+
+        $this->browse(function (Browser $browser) use ($admin) {
+            // 1. Buka halaman Admin di lebar 1440 px
+            $browser->loginAs($admin)
+                ->resize(1440, 900)
+                ->visit('/admin/artikel')
+                ->assertSee('Ruang Admin')
+                ->assertSee('Keluar cepat')
+                ->screenshot('uat062_header_1440px');
+
+            $cek1440 = $browser->script(<<<'JS'
+                const vw = window.innerWidth;
+                const docOverflow = document.documentElement.scrollWidth > vw;
+                const quickExit = document.querySelector('header button[aria-label*="Keluar cepat"]');
+                const qeRect = quickExit ? quickExit.getBoundingClientRect() : null;
+                const topNavItems = Array.from(
+                    document.querySelectorAll('header nav[aria-label="Navigasi utama"] > a, header nav[aria-label="Navigasi utama"] > div > button')
+                ).map((el) => {
+                    const r = el.getBoundingClientRect();
+                    return { text: el.innerText.trim(), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) };
+                });
+                const clippedNav = topNavItems.filter((l) => l.width === 0 || l.left < 0 || l.right > vw);
+                return {
+                    vw,
+                    scrollWidth: document.documentElement.scrollWidth,
+                    docOverflow,
+                    qeVisible: Boolean(qeRect && qeRect.width > 0 && qeRect.height > 0 && qeRect.left >= 0 && qeRect.right <= vw),
+                    qeLeft: qeRect ? Math.round(qeRect.left) : null,
+                    qeRight: qeRect ? Math.round(qeRect.right) : null,
+                    clippedNav,
+                };
+            JS)[0];
+
+            // 2. Ulangi di lebar 360 px dan cek tombol Keluar Cepat serta menu
+            $browser->resize(360, 800)
+                ->visit('/admin/artikel')
+                ->assertSee('Keluar cepat')
+                ->screenshot('uat062_header_360px');
+
+            $cek360 = $browser->script(<<<'JS'
+                const vw = window.innerWidth;
+                const docOverflow = document.documentElement.scrollWidth > vw;
+                const quickExit = document.querySelector('header button[aria-label*="Keluar cepat"]');
+                const qeRect = quickExit ? quickExit.getBoundingClientRect() : null;
+                const menuBtn = document.querySelector('header button[aria-label="Buka menu"]');
+                const menuRect = menuBtn ? menuBtn.getBoundingClientRect() : null;
+                return {
+                    vw,
+                    scrollWidth: document.documentElement.scrollWidth,
+                    docOverflow,
+                    qeVisible: Boolean(qeRect && qeRect.width > 0 && qeRect.height > 0 && qeRect.left >= 0 && qeRect.right <= vw),
+                    qeLeft: qeRect ? Math.round(qeRect.left) : null,
+                    qeRight: qeRect ? Math.round(qeRect.right) : null,
+                    menuVisible: Boolean(menuRect && menuRect.width > 0 && menuRect.height > 0 && menuRect.left >= 0 && menuRect.right <= vw),
+                    menuRight: menuRect ? Math.round(menuRect.right) : null,
+                };
+            JS)[0];
+
+            // Buka menu mobile di 360 px untuk mengecek menu tampil
+            $browser->click('header button[aria-label="Buka menu"]')
+                ->waitForText('Artikel Edukasi')
+                ->screenshot('uat062_header_360px_menu');
+
+            $this->assertTrue(
+                $cek1440['qeVisible'] && ! $cek1440['docOverflow'] && empty($cek1440['clippedNav']),
+                'Header di 1440px terpotong / horizontal overflow: '.json_encode($cek1440).' | Hasil 360px: '.json_encode($cek360)
+            );
+            $this->assertTrue(
+                $cek360['qeVisible'] && $cek360['menuVisible'] && ! $cek360['docOverflow'],
+                'Header di 360px terpotong / horizontal overflow: '.json_encode($cek360)
+            );
+        });
+    }
 }
