@@ -14,9 +14,11 @@ use Tests\DuskTestCase;
 
 /**
  * Strategi pengujian (E2E, black-box) untuk Integrasi Bersama (PKBC-8).
- * Partisi pengujian mengikuti UAT Test Cases (UAT-018, UAT-060 s.d. UAT-063):
+ * Partisi pengujian mengikuti UAT Test Cases (UAT-018, UAT-019, UAT-060 s.d. UAT-063):
  *  - UAT-018: Pelacakan publik /lacak tanpa login hanya menampilkan kode, status,
  *    dan waktu pembaruan tanpa membocorkan kronologi, alias, kategori, atau lampiran (FR-14).
+ *  - UAT-019: Pelacakan dengan kode salah ("RA-2026-XXXXXX") menampilkan pesan
+ *    kode tidak ditemukan tanpa membocorkan data laporan apa pun.
  *  - UAT-060: Login Admin Kasus, Konselor, dan Pelapor bergantian lalu buka /dashboard
  *    untuk memastikan statistik sesuai peran tampil tanpa error.
  *  - UAT-061: Pengguna publik memicu tombol Keluar Cepat dengan klik dan dengan menekan
@@ -95,6 +97,28 @@ class IntegrasiTest extends DuskTestCase
                 $bocor,
                 'Halaman /lacak publik melanggar FR-14 (seharusnya hanya kode, status, dan waktu pembaruan). Data tambahan yang ikut tampil: '.implode(', ', $bocor).'.'
             );
+        });
+    }
+
+    public function test_uat_019_lacak_dengan_kode_yang_salah(): void
+    {
+        $this->browse(function (Browser $browser) {
+            // 1. Buka /lacak tanpa login
+            $browser->resize(1440, 900)
+                ->logout()
+                ->visit('/lacak')
+                ->assertSee('Lacak laporan');
+
+            // 2. Masukkan kode acak "RA-2026-XXXXXX"
+            $browser->type('kode_laporan', 'RA-2026-XXXXXX')
+                ->press('Periksa status')
+                ->waitForText('tidak ditemukan')
+                ->assertSee('RA-2026-XXXXXX')
+                ->assertDontSee('Tahapan laporan')
+                ->assertDontSee('Kronologi yang Anda bagikan')
+                ->assertDontSee('Pesan dari tim pendamping')
+                ->assertDontSee('Bintang Laut')
+                ->screenshot('uat019_lacak_kode_salah');
         });
     }
 
