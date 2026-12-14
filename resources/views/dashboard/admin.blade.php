@@ -55,6 +55,15 @@
                     @endforeach
                 </div>
 
+                @if (array_sum($grafikStatus['data']['datasets'][0]['data']) > 0)
+                <div class="mt-6 rounded-xl border border-neutral-200/60 bg-white p-6">
+                    <p class="text-xs font-medium uppercase tracking-wider text-neutral-600">Komposisi status laporan</p>
+                    <div class="mt-4">
+                        <x-grafik :config="$grafikStatus" label="Grafik donat komposisi laporan menurut status" tinggi="h-72" />
+                    </div>
+                </div>
+                @endif
+
                 @if ($menungguVerifikasi > 0)
                     <p class="mt-4 text-xs leading-relaxed text-neutral-600">
                         {{ $menungguVerifikasi }} laporan menunggu verifikasi Anda.
@@ -70,27 +79,12 @@
                     <p class="text-xs text-neutral-600">{{ $konselingPerBulan->sum('jumlah') }} sesi 6 bulan terakhir</p>
                 </div>
 
-                <div class="mt-8 flex items-end gap-3 sm:gap-6">
-                    @php $maksimum = max(1, $konselingPerBulan->max('jumlah')); @endphp
-                    @foreach ($konselingPerBulan as $bulan)
-                        <div class="flex flex-1 flex-col items-center gap-2">
-                            <span class="text-xs font-medium text-neutral-800">{{ $bulan['jumlah'] }}</span>
-                            <div class="flex h-32 w-full items-end overflow-hidden rounded bg-neutral-200/70">
-                                <div
-                                    class="w-full bg-brand-600"
-                                    style="height: {{ (int) round($bulan['jumlah'] / $maksimum * 100) }}%"
-                                    role="img"
-                                    aria-label="{{ $bulan['jumlah'] }} sesi pada {{ $bulan['label'] }}"
-                                ></div>
-                            </div>
-                            <span class="text-[11px] text-neutral-600">{{ $bulan['label'] }}</span>
-                        </div>
-                    @endforeach
+                <div class="mt-6">
+                    <x-grafik :config="$grafikKonseling" label="Grafik batang aktivitas konseling per bulan, enam bulan terakhir" />
                 </div>
 
                 <p class="mt-6 border-t border-neutral-300/60 pt-4 text-[11px] leading-relaxed text-neutral-600">
-                    Grafik dihitung dari tabel sesi konseling. Modul jadwal &amp; sesi konseling belum diimplementasikan,
-                    sehingga angka akan muncul setelah modul tersebut beroperasi.
+                    Grafik dihitung dari tabel sesi konseling yang terhubung ke jadwal.
                 </p>
             </div>
 

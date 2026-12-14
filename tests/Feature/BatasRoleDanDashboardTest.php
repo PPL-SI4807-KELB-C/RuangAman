@@ -136,6 +136,33 @@ class BatasRoleDanDashboardTest extends TestCase
         $this->assertStringNotContainsString($bukanPunya->kode_laporan, $response->getContent());
     }
 
+    public function test_dashboard_admin_memuat_grafik_chartjs_dengan_data_status(): void
+    {
+        $this->buatLaporan($this->pelaporUser, 'KODEGRAFIKADM');
+
+        $response = $this->actingAs($this->adminUser)->get(route('dashboard'))->assertOk();
+        $response->assertSee('grafik(', false);
+        $response->assertSee('Grafik donat komposisi laporan menurut status');
+        $response->assertSee('Grafik batang aktivitas konseling per bulan');
+    }
+
+    public function test_dashboard_pelapor_grafik_hanya_menghitung_laporan_milik_sendiri(): void
+    {
+        $this->buatLaporan($this->pelaporUser, 'KODEGRAFIKPLP');
+        $this->buatLaporan($this->adminUser, 'KODEGRAFIKLAIN');
+
+        $grafik = $this->actingAs($this->pelaporUser)->get(route('dashboard'))->assertOk()
+            ->viewData('grafikStatus');
+
+        $this->assertSame(1, array_sum($grafik['data']['datasets'][0]['data']));
+    }
+
+    public function test_dashboard_pelapor_tanpa_laporan_tidak_menggambar_grafik(): void
+    {
+        $response = $this->actingAs($this->pelaporUser)->get(route('dashboard'))->assertOk();
+        $this->assertStringNotContainsString('grafik(', $response->getContent());
+    }
+
     public function test_dashboard_memerlukan_login(): void
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
