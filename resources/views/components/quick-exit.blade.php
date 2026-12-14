@@ -6,7 +6,7 @@
 <button
     type="button"
     @click="exitNow()"
-    {{ $attributes->merge(['class' => 'inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-neutral-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2']) }}
+    {{ $attributes->merge(['class' => 'inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-neutral-900 px-3 sm:px-4 text-sm font-semibold text-white transition-colors hover:bg-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2']) }}
     title="Pindah seketika ke situs netral. Pintasan: tekan Esc dua kali."
     aria-label="{{ $label }} — pindah seketika ke situs netral"
     aria-keyshortcuts="Escape Escape"

@@ -28,7 +28,7 @@
 
     {{-- Navigation Header (Figma Exact) --}}
     <header class="w-full border-b border-neutral-200 bg-white sticky top-0 z-40" x-data="{ mobileMenuOpen: false }">
-        <div class="mx-auto max-w-screen-2xl flex items-center justify-between gap-6 px-4 sm:px-6 py-4">
+        <div class="mx-auto max-w-screen-2xl flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6 py-4">
             {{-- Logo --}}
             <a href="{{ url('/') }}" class="shrink-0 whitespace-nowrap rounded hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2" aria-label="RuangAman — beranda">
                 <x-logo />
@@ -99,7 +99,7 @@
             </nav>
 
             {{-- Right Actions: Auth Status & Quick Exit Button --}}
-            <div class="flex shrink-0 items-center gap-4">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                 @auth
                     @can('kelola-notifikasi')
                         {{-- PBI-18: Lonceng Notifikasi --}}
