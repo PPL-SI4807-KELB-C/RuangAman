@@ -238,6 +238,9 @@ class LaporanKasusController extends Controller
         return view('laporan.track-result', [
             'title' => 'Lacak Laporan — RuangAman',
             'laporan' => $laporan,
+            // FR-14: halaman publik hanya memuat kode, status, dan waktu pembaruan.
+            // Isi laporan hanya untuk pelapor yang sedang masuk dan memiliki laporan ini.
+            'bolehLihatDetail' => $laporan !== null && $this->pemilikLaporan($laporan),
             'kode_laporan' => $kode,
             'tidakDitemukan' => $laporan === null,
         ]);
@@ -251,6 +254,9 @@ class LaporanKasusController extends Controller
         ]);
 
         $laporan = LaporanKasus::query()->where('kode_laporan', $request->input('kode_laporan'))->firstOrFail();
+
+        // Kode saja tidak cukup untuk menulis ke kasus: harus pelapor yang masuk dan memiliki laporan ini.
+        abort_unless($this->pemilikLaporan($laporan), 403, 'Masuk dengan akun pelapor yang memiliki laporan ini untuk mengirim pesan.');
 
         DB::table('log_penanganan')->insert([
             'laporan_id' => $laporan->laporan_id,
@@ -293,6 +299,14 @@ class LaporanKasusController extends Controller
 
         return $this->arahkanKeHasil($laporan->kode_laporan)
             ->with('success', 'Laporan berhasil ditautkan ke akun Anda. Riwayat sekarang tersimpan di dashboard.');
+    }
+
+    private function pemilikLaporan(LaporanKasus $laporan): bool
+    {
+        return Auth::check()
+            && Auth::user()->isPelapor()
+            && ! $laporan->bisaDitautkan()
+            && (int) Auth::id() === (int) $laporan->user_id;
     }
 
     private function arahkanKeHasil(string $kode): RedirectResponse

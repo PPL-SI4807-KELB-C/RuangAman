@@ -166,7 +166,11 @@ class BatasRoleDanDashboardTest extends TestCase
         $response->assertRedirect(route('lacak.hasil'));
         $this->assertStringNotContainsString('KODEURLAMAN', $response->headers->get('Location'));
 
-        $this->get(route('lacak.hasil'))->assertOk()->assertSee($laporan->kronologi);
+        // Tamu hanya melihat kode dan status, bukan isi laporan (FR-14).
+        $this->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kode_laporan)
+            ->assertDontSee($laporan->kronologi);
     }
 
     public function test_lacak_dibatasi_rate_limit(): void
@@ -257,5 +261,48 @@ class BatasRoleDanDashboardTest extends TestCase
             ->assertOk()
             ->assertSee($laporan->kode_laporan)
             ->assertDontSee($alias);
+    }
+
+    public function test_tamu_hanya_melihat_kode_status_dan_waktu_pembaruan(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEFR14TAMU');
+
+        $this->post(route('lacak.cari'), ['kode_laporan' => $laporan->kode_laporan]);
+
+        $this->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kode_laporan)
+            ->assertSee('Terakhir diperbarui')
+            ->assertDontSee($laporan->kronologi)
+            ->assertDontSee('Kronologi yang Anda bagikan')
+            ->assertDontSee('Lampiran pendukung')
+            ->assertDontSee('Kategori')
+            ->assertDontSee('Kirim balasan atau pertanyaan');
+    }
+
+    public function test_pemilik_laporan_yang_masuk_melihat_detail(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEFR14PEMILIK');
+
+        $this->actingAs($this->pelaporUser)
+            ->post(route('lacak.cari'), ['kode_laporan' => $laporan->kode_laporan]);
+
+        $this->actingAs($this->pelaporUser)
+            ->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kronologi)
+            ->assertSee('Kirim balasan atau pertanyaan');
+    }
+
+    public function test_tamu_tidak_bisa_mengirim_pesan_hanya_dengan_kode(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEFR14PESAN');
+
+        $this->post(route('lacak.pesan'), [
+            'kode_laporan' => $laporan->kode_laporan,
+            'pesan' => 'Pesan tanpa login.',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('log_penanganan', ['laporan_id' => $laporan->laporan_id]);
     }
 }
