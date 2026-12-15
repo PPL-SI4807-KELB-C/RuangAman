@@ -1,0 +1,33 @@
+name: Docker smoke test
+on:
+  pull_request:
+    paths: [Dockerfile, docker/**, .github/workflows/docker-smoke.yml]
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t ruangaman:ci .
+      - name: Jalankan container (tanpa database, tanpa migrasi)
+        run: |
+          docker run -d --name app -p 8080:8080 \
+            -e APP_KEY=base64:$(openssl rand -base64 32) \
+            -e APP_ENV=production -e APP_DEBUG=false \
+            -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/ci.sqlite \
+            -e RUN_MIGRATIONS=false \
+            ruangaman:ci
+      - name: Cek user bukan root dan endpoint /up
+        run: |
+          sleep 15
+          docker logs app
+          test "$(docker exec app id -u)" != "0"
+          curl -fsS http://127.0.0.1:8080/up
+      - name: Cek status HEALTHCHECK
+        run: |
+          sleep 45
+          docker inspect --format '{{.State.Health.Status}}' app
+      - name: Log bila gagal
+        if: failure()
+        run: docker logs app

@@ -26,5 +26,4 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     fi
 fi
 
-chown -R www-data:www-data storage bootstrap/cache
 exec apache2-foreground
