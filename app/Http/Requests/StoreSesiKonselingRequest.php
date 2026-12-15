@@ -2,20 +2,11 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Validator;
 
-class StoreSesiKonselingRequest extends FormRequest
+class StoreSesiKonselingRequest extends SesiKonselingRequest
 {
-    public function authorize(): bool
-    {
-        $user = $this->user();
-
-        return $user !== null
-            && ($user->isAdminKasus() || ($user->isKonselor() && $user->hasPermission('kelola-sesi-konseling')));
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -23,8 +14,7 @@ class StoreSesiKonselingRequest extends FormRequest
     {
         return [
             'jadwal_id' => ['required', 'integer', 'exists:jadwal_konseling,jadwal_id', 'unique:sesi_konseling,jadwal_id'],
-            'catatan' => ['required', 'string', 'min:10'],
-            'hasil' => ['required', 'string', 'min:10'],
+            ...$this->aturanCatatan(),
         ];
     }
 
@@ -38,10 +28,7 @@ class StoreSesiKonselingRequest extends FormRequest
             'jadwal_id.integer' => 'Jadwal konseling tidak valid.',
             'jadwal_id.exists' => 'Jadwal konseling yang dipilih tidak ditemukan.',
             'jadwal_id.unique' => 'Jadwal konseling tersebut sudah memiliki catatan sesi.',
-            'catatan.required' => 'Catatan sesi konseling wajib diisi.',
-            'catatan.min' => 'Catatan sesi konseling minimal 10 karakter.',
-            'hasil.required' => 'Rekomendasi / hasil tindak lanjut wajib diisi.',
-            'hasil.min' => 'Rekomendasi / hasil tindak lanjut minimal 10 karakter.',
+            ...$this->pesanCatatan(),
         ];
     }
 
