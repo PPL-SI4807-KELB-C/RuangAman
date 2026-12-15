@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import Chart from 'chart.js/auto';
 
 window.Alpine = Alpine;
 
@@ -64,6 +65,23 @@ Alpine.data('copyText', (text) => ({
         } catch (e) {
             this.copied = false;
         }
+    },
+}));
+
+/**
+ * Grafik dashboard (FR-04, FR-05, FR-06) memakai Chart.js.
+ * Konfigurasi dikirim dari controller sebagai JSON; kanvas diberi aria-label dan
+ * angka yang sama tetap tampil sebagai teks di kartu, jadi grafik bukan satu-satunya sumber informasi.
+ */
+Alpine.data('grafik', (config) => ({
+    chart: null,
+
+    init() {
+        this.chart = new Chart(this.$refs.kanvas, config);
+    },
+
+    destroy() {
+        this.chart?.destroy();
     },
 }));
 

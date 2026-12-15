@@ -60,6 +60,16 @@
                 </div>
             </div>
 
+            {{-- Grafik komposisi status (Chart.js) --}}
+            @if (array_sum($grafikStatus['data']['datasets'][0]['data']) > 0)
+                <div class="rounded-xl border border-neutral-200/60 bg-white p-6">
+                    <p class="text-xs font-medium uppercase tracking-wider text-neutral-600">Status laporan saya</p>
+                    <div class="mt-4">
+                        <x-grafik :config="$grafikStatus" label="Grafik donat status laporan milik Pelapor" tinggi="h-64" />
+                    </div>
+                </div>
+            @endif
+
             {{-- FR-06: status laporan --}}
             <div>
                 <div class="flex items-baseline justify-between gap-6">

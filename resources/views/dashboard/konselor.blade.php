@@ -59,6 +59,16 @@
                 </div>
             </div>
 
+            {{-- Grafik komposisi status (Chart.js) --}}
+            @if (array_sum($grafikStatus['data']['datasets'][0]['data']) > 0)
+                <div class="rounded-xl border border-neutral-200/60 bg-white p-6">
+                    <p class="text-xs font-medium uppercase tracking-wider text-neutral-600">Status kasus yang Anda tangani</p>
+                    <div class="mt-4">
+                        <x-grafik :config="$grafikStatus" label="Grafik donat status kasus yang ditugaskan kepada konselor" tinggi="h-64" />
+                    </div>
+                </div>
+            @endif
+
             {{-- FR-05: kasus yang ditugaskan --}}
             <div>
                 <p class="text-xs font-medium uppercase tracking-wider text-neutral-600">Kasus yang ditugaskan kepada saya</p>
