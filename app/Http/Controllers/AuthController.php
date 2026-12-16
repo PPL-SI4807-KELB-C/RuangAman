@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,7 +46,8 @@ class AuthController extends Controller
             ])->redirectTo(route('login'));
         }
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Hanya akun berstatus aktif yang boleh masuk (UAT-005).
+        if (Auth::attempt($credentials + ['status' => 'aktif'], $request->boolean('remember'))) {
             RateLimiter::clear($kunciBatas);
             $request->session()->regenerate();
 
@@ -53,6 +55,15 @@ class AuthController extends Controller
         }
 
         RateLimiter::hit($kunciBatas, self::DURASI_BLOKIR_LOGIN_DETIK);
+
+        // Pesan khusus hanya untuk pemilik akun nonaktif yang kata sandinya benar,
+        // supaya status akun orang lain tidak bisa ditebak lewat formulir login.
+        $akun = User::query()->where('email', $credentials['email'])->first();
+        if ($akun !== null && $akun->status !== 'aktif' && Hash::check($credentials['password'], $akun->password_hash)) {
+            return back()->withErrors([
+                'email' => 'Akun Anda sedang tidak aktif. Hubungi Admin Kasus untuk mengaktifkannya kembali.',
+            ])->onlyInput('email');
+        }
 
         return back()->withErrors([
             'email' => 'Email atau kata sandi salah.',
