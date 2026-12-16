@@ -36,7 +36,10 @@
                 required
             />
 
-            <x-checkbox name="remember">Ingat saya di perangkat ini</x-checkbox>
+            <div class="flex items-center justify-between gap-3">
+                <x-checkbox name="remember">Ingat saya di perangkat ini</x-checkbox>
+                <a href="{{ route('password.request') }}" class="shrink-0 text-xs font-semibold text-neutral-900 hover:underline">Lupa kata sandi?</a>
+            </div>
 
             <x-button type="submit" variant="primary" class="w-full">Masuk</x-button>
         </form>
