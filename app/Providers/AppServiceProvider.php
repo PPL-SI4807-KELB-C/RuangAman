@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Messages\MailMessage;
 use App\Models\Artikel;
 use App\Models\FeedbackArtikel;
 use App\Models\GlosariumKbg;
@@ -78,6 +80,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Email atur ulang kata sandi berbahasa Indonesia (UAT-006).
+        ResetPassword::toMailUsing(function (object $notifiable, string $token) {
+            $tautan = url(route('password.reset', [
+                'token' => $token,
+                'email' => $notifiable->getEmailForPasswordReset(),
+            ], false));
+            $menit = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
+
+            return (new MailMessage)
+                ->subject('Atur ulang kata sandi RuangAman')
+                ->greeting('Halo,')
+                ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun RuangAman Anda.')
+                ->action('Atur ulang kata sandi', $tautan)
+                ->line("Tautan ini hanya berlaku {$menit} menit.")
+                ->line('Jika Anda tidak meminta ini, abaikan email ini. Kata sandi Anda tidak akan berubah.')
+                ->salutation('Salam, Tim RuangAman');
+        });
+
         Paginator::defaultView('vendor.pagination.tailwind');
 
         if ($this->app->environment('production')) {

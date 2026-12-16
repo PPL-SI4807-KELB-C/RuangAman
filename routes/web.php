@@ -26,6 +26,7 @@ use App\Http\Controllers\Konselor\JadwalKonselingController as KonselorJadwalKon
 use App\Http\Controllers\KonselorProfilController;
 use App\Http\Controllers\LaporanKasusController;
 use App\Http\Controllers\LogPenangananController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PenangananKasusController;
 use App\Http\Controllers\PengumumanPublikController;
 use App\Http\Controllers\PendaftaranKegiatanController;
@@ -51,6 +52,14 @@ Route::controller(AuthController::class)->group(function () {
     Route::get('/register', 'showRegister')->name('register');
     Route::post('/register', 'register');
     Route::post('/logout', 'logout')->name('logout');
+});
+
+// UAT-006: Lupa Password. Permintaan tautan dibatasi supaya tidak dipakai untuk membanjiri email.
+Route::controller(PasswordResetController::class)->group(function () {
+    Route::get('/lupa-password', 'showRequestForm')->name('password.request');
+    Route::post('/lupa-password', 'sendResetLink')->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', 'showResetForm')->name('password.reset');
+    Route::post('/reset-password', 'reset')->middleware('throttle:10,1')->name('password.update');
 });
 
 // Pelaporan Kasus: khusus Pelapor yang sudah login (Tabel 3.1.2 & alur Gambar 2.3.2).
