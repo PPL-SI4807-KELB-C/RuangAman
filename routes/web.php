@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\JadwalKonselingController as AdminJadwalKonseling
 use App\Http\Controllers\Admin\KegiatanEdukasiController as AdminKegiatanEdukasiController;
 use App\Http\Controllers\Admin\KonselorController as AdminKonselorController;
 use App\Http\Controllers\Admin\PengumumanController as AdminPengumumanController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\ArtikelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
@@ -180,6 +181,11 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
 
     Route::resource('konselor', AdminKonselorController::class)
         ->parameters(['konselor' => 'konselor']);
+
+    // FR-07 / UAT-007: Admin Kasus mengelola akun pengguna. Tanpa hapus, akun cukup dinonaktifkan.
+    Route::resource('users', AdminUserController::class)
+        ->except(['show', 'destroy'])
+        ->parameters(['users' => 'user']);
 
     /*
     |--------------------------------------------------------------------------
