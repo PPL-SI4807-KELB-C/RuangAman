@@ -33,6 +33,7 @@ use App\Policies\LogPenangananPolicy;
 use App\Policies\PenangananKasusPolicy;
 use App\Policies\PendaftaranKegiatanPolicy;
 use App\Policies\PengumumanPolicy;
+use App\Policies\UserPolicy;
 use App\Policies\SesiKonselingPolicy;
 use App\Policies\StatusKasusPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -106,6 +107,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(LaporanKasus::class, LaporanKasusPolicy::class);
         Gate::policy(Artikel::class, ArtikelPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
         Gate::policy(FeedbackArtikel::class, FeedbackArtikelPolicy::class);
         Gate::policy(KategoriArtikel::class, KategoriArtikelPolicy::class);
         Gate::policy(StatusKasus::class, StatusKasusPolicy::class);
