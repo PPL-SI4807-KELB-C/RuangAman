@@ -8,11 +8,20 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    /** Jumlah percobaan login gagal sebelum diblokir sementara (NFR-01). */
+    private const BATAS_PERCOBAAN_LOGIN = 5;
+
+    /** Lama blokir sementara setelah batas terlampaui, dalam detik. */
+    private const DURASI_BLOKIR_LOGIN_DETIK = 60;
+
     public function showLogin(): View
     {
         return view('auth.login', ['title' => 'Masuk - RuangAman']);
@@ -25,11 +34,25 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
+        // NFR-01: batasi percobaan login per kombinasi email dan alamat IP.
+        $kunciBatas = Str::lower($credentials['email']).'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($kunciBatas, self::BATAS_PERCOBAAN_LOGIN)) {
+            $detik = RateLimiter::availableIn($kunciBatas);
+
+            throw ValidationException::withMessages([
+                'email' => "Terlalu banyak percobaan masuk. Silakan coba lagi dalam {$detik} detik.",
+            ])->redirectTo(route('login'));
+        }
+
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            RateLimiter::clear($kunciBatas);
             $request->session()->regenerate();
 
             return redirect()->intended(route('dashboard'))->with('success', 'Selamat datang kembali.');
         }
+
+        RateLimiter::hit($kunciBatas, self::DURASI_BLOKIR_LOGIN_DETIK);
 
         return back()->withErrors([
             'email' => 'Email atau kata sandi salah.',
