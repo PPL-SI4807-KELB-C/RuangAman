@@ -54,7 +54,7 @@
         @foreach ($menuSidebar as $seksi)
             <div>
                 @if ($seksi['judul'])
-                    <p class="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500" :class="ciut && 'lg:sr-only'">{{ $seksi['judul'] }}</p>
+                    <p class="px-3 pb-1.5 text-xs font-semibold tracking-wide text-neutral-500" :class="ciut && 'lg:sr-only'">{{ $seksi['judul'] }}</p>
                 @endif
                 <ul class="space-y-1">
                     @foreach ($seksi['item'] as $item)
