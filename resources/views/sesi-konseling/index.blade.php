@@ -8,7 +8,7 @@
         <div>
             <h1 class="text-2xl font-extrabold tracking-tight text-neutral-900">Manajemen Sesi Konseling</h1>
             <p class="mt-1.5 text-xs text-neutral-600 leading-relaxed max-w-2xl">
-                Catat dan kelola riwayat pelaksanaan sesi, catatan pendampingan, serta rekomendasi tindak lanjut konseling.
+                Catat dan kelola riwayat pelaksanaan sesi per laporan kasus, catatan pendampingan, serta rekomendasi tindak lanjut konseling.
             </p>
         </div>
         <x-button href="{{ route('sesi-konseling.create') }}" variant="primary" size="md" class="shrink-0">
@@ -21,20 +21,34 @@
 
     <x-card>
         <form method="GET" action="{{ route('sesi-konseling.index') }}" class="grid grid-cols-1 gap-3 md:grid-cols-12">
-            <div class="{{ $isAdmin ? 'md:col-span-6' : 'md:col-span-10' }}">
+            <div class="{{ $isAdmin ? 'md:col-span-4' : 'md:col-span-6' }}">
                 <label for="search" class="sr-only">Cari catatan sesi</label>
                 <input
                     type="text"
                     id="search"
                     name="search"
                     value="{{ $search }}"
-                    placeholder="Cari isi catatan, rekomendasi hasil, atau nama konselor..."
+                    placeholder="Cari catatan, hasil, kode laporan, atau konselor..."
                     class="block w-full rounded bg-white px-3.5 py-2.5 text-sm text-neutral-900 ring-1 ring-inset ring-line-strong placeholder:text-neutral-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
                 />
             </div>
 
+            <div class="md:col-span-4">
+                <label for="laporan_id" class="sr-only">Filter Laporan Kasus</label>
+                <select
+                    id="laporan_id"
+                    name="laporan_id"
+                    class="block w-full rounded bg-white px-3 py-2.5 text-sm text-neutral-900 ring-1 ring-inset ring-line-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                >
+                    <option value="">Semua Laporan Kasus</option>
+                    @foreach ($laporanOptions as $id => $label)
+                        <option value="{{ $id }}" @selected($selectedLaporanId === (string) $id)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             @if ($isAdmin)
-                <div class="md:col-span-4">
+                <div class="md:col-span-2">
                     <label for="konselor_id" class="sr-only">Filter Konselor</label>
                     <select
                         id="konselor_id"
@@ -51,7 +65,7 @@
 
             <div class="flex gap-2 md:col-span-2">
                 <x-button type="submit" variant="secondary" size="sm" class="flex-1">Filter</x-button>
-                @if ($search !== '' || $selectedKonselorId !== '')
+                @if ($search !== '' || $selectedKonselorId !== '' || $selectedLaporanId !== '')
                     <x-button href="{{ route('sesi-konseling.index') }}" variant="ghost" size="sm">Reset</x-button>
                 @endif
             </div>
@@ -63,8 +77,8 @@
             <table class="w-full text-left text-sm text-neutral-600">
                 <thead class="border-b border-neutral-200 bg-surface text-[11px] uppercase tracking-wider text-neutral-600">
                     <tr>
-                        <th scope="col" class="px-6 py-3.5 font-medium">Jadwal &amp; Konselor</th>
-                        <th scope="col" class="px-6 py-3.5 font-medium">Pelapor (Alias)</th>
+                        <th scope="col" class="px-6 py-3.5 font-medium">Laporan &amp; Konselor</th>
+                        <th scope="col" class="px-6 py-3.5 font-medium">Jadwal Terkait</th>
                         <th scope="col" class="px-6 py-3.5 font-medium">Ringkasan Catatan &amp; Hasil</th>
                         <th scope="col" class="px-6 py-3.5 text-right font-medium">Aksi</th>
                     </tr>
@@ -72,20 +86,28 @@
                 <tbody class="divide-y divide-neutral-200/70">
                     @forelse ($sesiList as $item)
                         <tr class="transition-colors hover:bg-surface/70">
-                            <td class="whitespace-nowrap px-6 py-4 text-xs">
-                                <a href="{{ route('sesi-konseling.show', $item->sesi_id) }}" class="font-semibold text-neutral-900 hover:underline">
-                                    {{ \Illuminate\Support\Carbon::parse($item->tanggal)->translatedFormat('d M Y') }}
+                            <td class="px-6 py-4 text-xs">
+                                <a href="{{ route('sesi-konseling.show', $item) }}" class="font-semibold text-neutral-900 hover:underline">
+                                    {{ $item->laporanKasus?->kode_laporan ?? 'Laporan #' . $item->laporan_id }}
                                 </a>
-                                <div class="mt-0.5 text-[11px] text-neutral-600">
-                                    {{ substr((string) $item->waktu_mulai, 0, 5) }}&ndash;{{ substr((string) $item->waktu_selesai, 0, 5) }} WIB
-                                    &bull; {{ ucfirst((string) $item->metode) }}
+                                <div class="mt-0.5 line-clamp-1 text-[11px] text-neutral-600">
+                                    {{ $item->laporanKasus?->judul ?? '-' }}
                                 </div>
-                                <div class="mt-0.5 text-[11px] font-medium text-neutral-700">{{ $item->nama_konselor }}</div>
+                                <div class="mt-0.5 text-[11px] font-medium text-neutral-700">
+                                    {{ $item->konselor?->nama ?? '-' }}
+                                </div>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-xs">
-                                <span class="font-medium text-neutral-900">
-                                    {{ $item->alias_pelapor ?: ($item->nama_tampilan_pelapor ?? 'Tanpa pemesan') }}
-                                </span>
+                                @if ($item->jadwalKonseling)
+                                    <div class="font-semibold text-neutral-900">
+                                        {{ $item->jadwalKonseling->tanggal->translatedFormat('d M Y') }}
+                                    </div>
+                                    <div class="mt-0.5 text-[11px] text-neutral-600">
+                                        {{ substr((string) $item->jadwalKonseling->waktu_mulai, 0, 5) }}&ndash;{{ substr((string) $item->jadwalKonseling->waktu_selesai, 0, 5) }} WIB
+                                    </div>
+                                @else
+                                    <span class="text-neutral-500">Tanpa jadwal</span>
+                                @endif
                             </td>
                             <td class="px-6 py-4 text-xs">
                                 <p class="line-clamp-2 font-medium text-neutral-900">{{ $item->catatan }}</p>
@@ -93,14 +115,14 @@
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-right">
                                 <div class="flex items-center justify-end gap-3 text-xs font-medium">
-                                    <a href="{{ route('sesi-konseling.show', $item->sesi_id) }}" class="text-neutral-700 hover:text-neutral-900 hover:underline">Detail</a>
-                                    <a href="{{ route('sesi-konseling.edit', $item->sesi_id) }}" class="text-neutral-700 hover:text-neutral-900 hover:underline">Ubah</a>
+                                    <a href="{{ route('sesi-konseling.show', $item) }}" class="text-neutral-700 hover:text-neutral-900 hover:underline">Detail</a>
+                                    <a href="{{ route('sesi-konseling.edit', $item) }}" class="text-neutral-700 hover:text-neutral-900 hover:underline">Ubah</a>
                                     <button
                                         type="button"
                                         @click="$dispatch('open-confirm-modal', {{ Js::from([
                                             'title' => 'Hapus Catatan Sesi',
-                                            'message' => 'Apakah Anda yakin ingin menghapus permanen catatan sesi konseling ini?',
-                                            'action' => route('sesi-konseling.destroy', $item->sesi_id),
+                                            'message' => 'Apakah Anda yakin ingin menghapus catatan sesi konseling ini?',
+                                            'action' => route('sesi-konseling.destroy', $item),
                                             'method' => 'DELETE',
                                             'confirmText' => 'Ya, Hapus',
                                             'confirmVariant' => 'danger',
