@@ -11,6 +11,8 @@ return new class extends Migration
         Schema::table('sesi_konseling', function (Blueprint $table) {
             $table->unsignedBigInteger('laporan_id')->nullable()->after('sesi_id');
             $table->unsignedBigInteger('konselor_id')->nullable()->after('laporan_id');
+            $table->index('jadwal_id');
+            $table->dropUnique(['jadwal_id']);
             $table->unsignedBigInteger('jadwal_id')->nullable()->change();
             $table->softDeletes();
 
@@ -24,6 +26,8 @@ return new class extends Migration
         Schema::table('sesi_konseling', function (Blueprint $table) {
             $table->dropForeign(['laporan_id']);
             $table->dropForeign(['konselor_id']);
+            $table->unique('jadwal_id');
+            $table->dropIndex(['jadwal_id']);
             $table->dropSoftDeletes();
             $table->dropColumn(['laporan_id', 'konselor_id']);
         });

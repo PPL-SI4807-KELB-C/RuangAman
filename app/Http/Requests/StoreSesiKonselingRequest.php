@@ -119,8 +119,8 @@ class StoreSesiKonselingRequest extends FormRequest
                         return;
                     }
 
-                    if ($user && ! $user->isAdminKasus() && (int) $jadwal->konselor_id !== $konselorId) {
-                        $validator->errors()->add('jadwal_id', 'Anda hanya dapat memilih jadwal konseling milik Anda sendiri.');
+                    if ((int) $jadwal->konselor_id !== $konselorId) {
+                        $validator->errors()->add('jadwal_id', 'Jadwal konseling yang dipilih tidak sesuai dengan konselor penangan.');
                     }
                 }
             }

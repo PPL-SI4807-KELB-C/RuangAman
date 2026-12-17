@@ -275,4 +275,53 @@ class Pbi15ManajemenSesiKonselingTest extends TestCase
 
         $this->assertDatabaseCount('sesi_konseling', 0);
     }
+
+    #[Test]
+    public function soft_deleted_sesi_allows_recording_new_sesi_for_same_jadwal(): void
+    {
+        $laporan = $this->buatLaporanDanPenugasan($this->konselorUser, 'RA-2026-RE01');
+        $jadwal = $this->buatJadwal($this->konselorAktif, $this->pelaporUser, 'dipesan', now()->toDateString());
+
+        $this->actingAs($this->konselorUser)->post(route('sesi-konseling.store'), [
+            'laporan_id' => $laporan->laporan_id,
+            'jadwal_id' => $jadwal,
+            'catatan' => 'Catatan sesi pertama sebelum dihapus.',
+            'hasil' => 'Rekomendasi awal sebelum dihapus.',
+        ])->assertRedirect();
+
+        $sesiPertama = SesiKonseling::query()->where('jadwal_id', $jadwal)->firstOrFail();
+
+        $this->actingAs($this->konselorUser)
+            ->delete(route('sesi-konseling.destroy', $sesiPertama))
+            ->assertRedirect(route('sesi-konseling.index'));
+
+        $this->assertSoftDeleted('sesi_konseling', ['sesi_id' => $sesiPertama->sesi_id]);
+
+        // Catat ulang sesi baru pada jadwal_id yang sama -> harus berhasil
+        $this->actingAs($this->konselorUser)->post(route('sesi-konseling.store'), [
+            'laporan_id' => $laporan->laporan_id,
+            'jadwal_id' => $jadwal,
+            'catatan' => 'Catatan sesi pengganti setelah sesi pertama dihapus.',
+            'hasil' => 'Rekomendasi sesi pengganti yang sah.',
+        ])->assertRedirect();
+
+        $this->assertSame(1, SesiKonseling::query()->where('jadwal_id', $jadwal)->count());
+    }
+
+    #[Test]
+    public function admin_kasus_cannot_pair_jadwal_with_mismatched_konselor(): void
+    {
+        $laporan = $this->buatLaporanDanPenugasan($this->konselorUser, 'RA-2026-MIS01');
+        $jadwalKonselorLain = $this->buatJadwal($this->konselorLain, $this->pelaporUser, 'dipesan', now()->toDateString());
+
+        $this->actingAs($this->adminUser)->post(route('sesi-konseling.store'), [
+            'laporan_id' => $laporan->laporan_id,
+            'konselor_id' => $this->konselorAktif->konselor_id,
+            'jadwal_id' => $jadwalKonselorLain,
+            'catatan' => 'Percobaan memasangkan jadwal konselor lain ke konselor aktif.',
+            'hasil' => 'Rekomendasi tidak boleh tersimpan.',
+        ])->assertSessionHasErrors('jadwal_id');
+
+        $this->assertDatabaseCount('sesi_konseling', 0);
+    }
 }
