@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pengumuman;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PengumumanPublikController extends Controller
@@ -11,7 +10,7 @@ class PengumumanPublikController extends Controller
     /**
      * Daftar pengumuman yang sedang tayang untuk publik.
      */
-    public function index(Request $request): View
+    public function index(): View
     {
         $pengumumanList = Pengumuman::query()
             ->tayang()
