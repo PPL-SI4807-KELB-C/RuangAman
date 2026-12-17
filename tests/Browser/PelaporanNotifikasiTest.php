@@ -188,15 +188,17 @@ class PelaporanNotifikasiTest extends DuskTestCase
             $browser->loginAs($this->pelapor())
                 ->visit('/laporan')
                 ->assertSee($laporan->kode_laporan)
-                ->press('Batalkan')
+                ->press('Tarik laporan')
                 ->acceptDialog()
                 ->waitUntilMissingText($laporan->kode_laporan)
                 ->screenshot('uat017_laporan_ditarik');
         });
 
-        // Ekspektasi UAT: terhapus lunak (baris tetap ada dengan deleted_at).
+        // Ekspektasi UAT: terhapus lunak (baris tetap ada dengan deleted_at terisi).
         $this->assertTrue(Schema::hasColumn('laporan_kasus', 'deleted_at'), 'Tabel laporan_kasus tidak punya kolom deleted_at (hapus lunak).');
-        $this->assertSame(1, DB::table('laporan_kasus')->where('laporan_id', $laporan->laporan_id)->count());
+        $baris = DB::table('laporan_kasus')->where('laporan_id', $laporan->laporan_id)->first();
+        $this->assertNotNull($baris, 'Baris laporan harus tetap ada setelah ditarik.');
+        $this->assertNotNull($baris->deleted_at, 'Laporan yang ditarik harus punya deleted_at terisi.');
     }
 
     public function test_uat_020_ubah_alias_pelapor(): void
@@ -218,12 +220,33 @@ class PelaporanNotifikasiTest extends DuskTestCase
 
     public function test_uat_021_hapus_akun_pelapor(): void
     {
+        $pelapor = $this->pelapor();
+        $laporan = $this->laporanBerlampiran($pelapor, 'Laporan uji UAT-021');
+
         $this->browse(function (Browser $browser) {
             $browser->loginAs($this->pelapor())
                 ->visit('/profil-pelapor')
+                ->assertSee('Reset alias')
                 ->assertSee('Hapus akun')
-                ->screenshot('uat021_profil_pelapor');
+                ->press('Hapus akun')
+                ->waitFor('#password_hapus')
+                ->type('#password_hapus', 'password')
+                ->screenshot('uat021_konfirmasi_hapus_akun')
+                ->press('Ya, hapus akun')
+                ->waitForLocation('/')
+                ->screenshot('uat021_akun_terhapus');
         });
+
+        // Akun terhapus, tetapi laporan lama tetap tersimpan sebagai laporan anonim.
+        $this->assertDatabaseMissing('users', ['user_id' => $pelapor->user_id]);
+        $baris = DB::table('laporan_kasus')->where('laporan_id', $laporan->laporan_id)->first();
+        $this->assertNotNull($baris, 'Laporan lama harus tetap tersimpan.');
+        $this->assertNull($baris->user_id, 'Laporan lama harus menjadi anonim (user_id NULL).');
+
+        // Rollback migrasi di akhir tes gagal bila masih ada laporan tanpa pemilik (lihat down() migrasi PBI-17),
+        // jadi laporan uji dibersihkan di sini.
+        DB::table('lampiran_laporan')->where('laporan_id', $laporan->laporan_id)->delete();
+        DB::table('laporan_kasus')->where('laporan_id', $laporan->laporan_id)->delete();
     }
 
     public function test_uat_056_admin_membuat_dan_mengirim_notifikasi(): void
