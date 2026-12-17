@@ -5,9 +5,10 @@ namespace Tests\Browser;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Laravel\Dusk\Browser;
 use Tests\DuskTestCase;
 
@@ -19,7 +20,8 @@ use Tests\DuskTestCase;
  *  - peran tidak berhak membuka halaman Admin/Konselor -> ditolak (403)
  *  - percobaan login gagal berulang -> diblokir sementara (NFR-01)
  *  - akun berstatus nonaktif -> login ditolak
- *  - lupa password dan manajemen akun oleh Admin (FR-07) -> fitur tersedia
+ *  - lupa password -> tautan reset terkirim, kata sandi baru dipakai, kata sandi lama ditolak
+ *  - Admin membuat akun Konselor (FR-07) -> akun baru bisa login ke dashboard Konselor
  * Data uji memakai DatabaseSeeder pada SQLite khusus Dusk (password seeder: "password").
  */
 class FondasiAuthTest extends DuskTestCase
@@ -106,68 +108,142 @@ class FondasiAuthTest extends DuskTestCase
         });
     }
 
+    /**
+     * Membuat akun uji sendiri supaya akun seeder tidak ikut terblokir oleh pembatas percobaan login.
+     * Pembatas login disimpan di cache file, yang tidak ikut terhapus saat database diulang, jadi kuncinya
+     * (email|IP, sama dengan AuthController) dibersihkan dulu agar sisa run sebelumnya tidak memengaruhi test.
+     */
+    private function buatAkunUji(string $email, string $peran, string $status = 'aktif'): User
+    {
+        RateLimiter::clear(Str::lower($email).'|127.0.0.1');
+
+        return User::query()->create([
+            'role_id' => Role::query()->where('nama_role', $peran)->value('role_id'),
+            'nama_tampilan' => 'Akun Uji '.strtok($email, '@'),
+            'email' => $email,
+            'password_hash' => 'Rahasia123!',
+            'status' => $status,
+        ]);
+    }
+
     public function test_uat_004_batas_percobaan_login(): void
     {
+        $this->buatAkunUji('uat.batas@ruangaman.test', 'Pelapor');
+
         // Browser baru yang bersih: belum ada kata sandi tersimpan di pengelola kata sandi Chrome.
         $this->browse(function (Browser $utama, Browser $browser) {
-            for ($i = 1; $i <= 8; $i++) {
-                $this->loginLewatForm($browser, 'pelapor@ruangaman.test', 'password-salah');
+            for ($i = 1; $i <= 5; $i++) {
+                $this->loginLewatForm($browser, 'uat.batas@ruangaman.test', 'password-salah')
+                    ->assertPathIs('/login')
+                    ->assertSee('Email atau kata sandi salah.');
             }
-            $browser->screenshot('uat004_setelah_8_gagal');
+            $browser->screenshot('uat004_setelah_5_gagal');
 
-            // Percobaan ke-9 dengan kata sandi BENAR: ekspektasinya tetap diblokir sementara.
-            $this->loginLewatForm($browser, 'pelapor@ruangaman.test', 'password')
-                ->screenshot('uat004_percobaan_ke_9')
+            // Percobaan ke-6 dengan kata sandi BENAR: harus tetap diblokir sementara dengan pesan peringatan.
+            $this->loginLewatForm($browser, 'uat.batas@ruangaman.test', 'Rahasia123!')
+                ->screenshot('uat004_percobaan_ke_6_diblokir')
                 ->assertPathIs('/login')
+                ->assertSee('Terlalu banyak percobaan masuk')
                 ->assertDontSee('Dashboard Pelapor');
         });
+
+        RateLimiter::clear('uat.batas@ruangaman.test|127.0.0.1');
     }
 
     public function test_uat_005_akun_nonaktif_ditolak_saat_login(): void
     {
-        User::query()->create([
-            'role_id' => Role::query()->where('nama_role', 'Pelapor')->value('role_id'),
-            'nama_tampilan' => 'Akun Nonaktif UAT',
-            'email' => 'uat.nonaktif@ruangaman.test',
-            'password_hash' => 'Rahasia123!',
-            'status' => 'nonaktif',
-        ]);
+        $this->buatAkunUji('uat.nonaktif@ruangaman.test', 'Pelapor', 'nonaktif');
 
         $this->browse(function (Browser $utama, Browser $browser) {
             $this->loginLewatForm($browser, 'uat.nonaktif@ruangaman.test', 'Rahasia123!')
                 ->screenshot('uat005_login_akun_nonaktif')
                 ->assertPathIs('/login')
+                ->assertSee('Akun Anda sedang tidak aktif')
                 ->assertDontSee('Dashboard Pelapor');
         });
     }
 
     public function test_uat_006_reset_password_lewat_lupa_password(): void
     {
-        $this->browse(function (Browser $browser) {
-            $browser->logout()->visit('/login')->screenshot('uat006_halaman_login');
+        $akun = $this->buatAkunUji('uat.lupa@ruangaman.test', 'Pelapor');
+        $log = storage_path('logs/laravel.log');
+        $ukuranLogAwal = is_file($log) ? filesize($log) : 0;
+
+        // Browser berbeda per langkah login supaya pengelola kata sandi Chrome tidak menahan ketikan.
+        $this->browse(function (Browser $utama, Browser $browser, Browser $sandiLama, Browser $sandiBaru) use ($log, $ukuranLogAwal) {
+            $browser->visit('/login')
+                ->waitForText('Lupa kata sandi?')
+                ->screenshot('uat006_tautan_lupa_password')
+                ->clickLink('Lupa kata sandi?')
+                ->waitForLocation('/lupa-password')
+                ->type('email', 'uat.lupa@ruangaman.test')
+                ->press('Kirim tautan atur ulang')
+                ->waitForText('tautan untuk mengatur ulang kata sandi sudah kami kirim')
+                ->screenshot('uat006_tautan_terkirim');
+
+            // MAIL_MAILER=log: email reset ditulis ke laravel.log. Ambil tautannya dari email itu.
+            clearstatcache();
+            $email = quoted_printable_decode((string) file_get_contents($log, false, null, $ukuranLogAwal));
+            $this->assertStringContainsString('Atur ulang kata sandi RuangAman', $email, 'Email reset tidak terkirim.');
+            $this->assertMatchesRegularExpression('#/reset-password/([A-Za-z0-9]+)\?email=#', $email);
+            preg_match_all('#/reset-password/([A-Za-z0-9]+)\?email=#', $email, $cocok);
+            $token = end($cocok[1]);
+
+            $browser->visit('/reset-password/'.$token.'?email='.urlencode('uat.lupa@ruangaman.test'))
+                ->waitForText('Atur ulang kata sandi')
+                ->type('password', 'SandiBaru456')
+                ->type('password_confirmation', 'SandiBaru456')
+                ->press('Simpan kata sandi baru')
+                ->waitForLocation('/login')
+                ->assertSee('Kata sandi berhasil diubah')
+                ->screenshot('uat006_kata_sandi_diubah');
+
+            $this->loginLewatForm($sandiLama, 'uat.lupa@ruangaman.test', 'Rahasia123!')
+                ->assertPathIs('/login')
+                ->assertSee('Email atau kata sandi salah.');
+
+            $this->loginLewatForm($sandiBaru, 'uat.lupa@ruangaman.test', 'SandiBaru456')
+                ->waitForLocation('/dashboard')
+                ->assertSee('Dashboard Pelapor')
+                ->screenshot('uat006_login_kata_sandi_baru');
         });
 
-        $this->assertTrue(Route::has('password.request'), 'Route Lupa Password (password.request) belum terdaftar.');
-        $this->assertTrue(Route::has('password.reset'), 'Route reset password (password.reset) belum terdaftar.');
-
-        $this->browse(function (Browser $browser) {
-            $browser->visit('/login')->assertSee('Lupa');
-        });
+        $this->assertTrue(Hash::check('SandiBaru456', $akun->fresh()->password_hash));
     }
 
     public function test_uat_007_admin_membuat_akun_konselor(): void
     {
         $admin = User::query()->where('email', 'admin@ruangaman.test')->firstOrFail();
+        $roleKonselor = Role::query()->where('nama_role', 'Konselor')->value('role_id');
+        RateLimiter::clear('uat.konselor@ruangaman.test|127.0.0.1');
 
-        $this->browse(function (Browser $browser) use ($admin) {
-            $browser->loginAs($admin)->visit('/dashboard')->screenshot('uat007_dashboard_admin');
+        $this->browse(function (Browser $adminBrowser, Browser $konselorBrowser) use ($admin, $roleKonselor) {
+            $adminBrowser->loginAs($admin)
+                ->visit('/admin/users')
+                ->assertSee('Akun Pengguna')
+                ->clickLink('Tambah Akun')
+                ->waitForLocation('/admin/users/create')
+                ->type('nama_tampilan', 'Konselor Uji UAT')
+                ->type('email', 'uat.konselor@ruangaman.test')
+                ->select('role_id', (string) $roleKonselor)
+                ->select('status', 'aktif')
+                ->type('password', 'Konselor123')
+                ->type('password_confirmation', 'Konselor123')
+                ->screenshot('uat007_form_tambah_akun')
+                ->press('Simpan Akun')
+                ->waitForLocation('/admin/users')
+                ->assertSee('Akun Konselor Uji UAT berhasil dibuat')
+                ->screenshot('uat007_akun_dibuat');
+
+            // Akun baru login lewat formulir di browser baru (orang yang berbeda dari Admin).
+            $this->loginLewatForm($konselorBrowser, 'uat.konselor@ruangaman.test', 'Konselor123')
+                ->waitForLocation('/dashboard')
+                ->assertSee('Dashboard Konselor')
+                ->screenshot('uat007_login_konselor_baru');
         });
 
-        /** @var Collection<int, string> $routeAkun */
-        $routeAkun = collect(Route::getRoutes()->getRoutesByName())
-            ->keys()
-            ->filter(fn (string $nama) => preg_match('/^admin\.(users|user|pengguna|akun)\.(create|store)$/', $nama));
-
-        $this->assertNotEmpty($routeAkun->all(), 'Tidak ada route Admin untuk membuat akun pengguna (FR-07).');
+        $akunBaru = User::query()->where('email', 'uat.konselor@ruangaman.test')->firstOrFail();
+        $this->assertSame((int) $roleKonselor, (int) $akunBaru->role_id);
+        $this->assertSame('aktif', $akunBaru->status);
     }
 }
