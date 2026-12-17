@@ -20,8 +20,6 @@
 
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded focus:bg-neutral-900 focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-white">Lompat ke konten utama</a>
 
-    {{-- Banner keselamatan + kontak darurat --}}
-    <x-safety-banner />
 
     {{-- Modal konfirmasi global: dipakai semua tombol hapus/nonaktifkan di aplikasi --}}
     <x-confirm-modal />
@@ -33,6 +31,9 @@
         @include('layouts.partials.sidebar')
     @endauth
     <div class="min-w-0 flex-1">
+
+    {{-- Banner keselamatan + kontak darurat (di kolom konten supaya sidebar tetap setinggi layar) --}}
+    <x-safety-banner />
 
     {{-- Navigation Header (Figma Exact) --}}
     <header class="w-full border-b border-neutral-200 bg-white sticky top-0 z-40" x-data="{ mobileMenuOpen: false }">
