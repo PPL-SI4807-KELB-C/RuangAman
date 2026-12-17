@@ -105,8 +105,12 @@
                     </p>
                 </div>
 
+                <p class="text-[11px] text-neutral-600">
+                    Terakhir diperbarui {{ ($laporan->updated_at ?? $laporan->created_at ?? now())->translatedFormat('d F Y') }}, pukul {{ ($laporan->updated_at ?? $laporan->created_at ?? now())->format('H.i') }} WIB.
+                </p>
+
                 {{-- Kotak Alasan Khusus Jika Kasus Ditolak / Dialihkan --}}
-                @if ($statusName === 'Ditolak')
+                @if ($statusName === 'Ditolak' && $bolehLihatDetail)
                     <div class="rounded-xl bg-surface p-5 border border-neutral-300 text-xs space-y-2">
                         <p class="font-semibold text-neutral-900">Catatan Pengalihan / Peninjauan:</p>
                         <p class="text-neutral-700 leading-relaxed">
@@ -115,12 +119,11 @@
                     </div>
                 @endif
 
-                {{-- Metadata Grid --}}
-                <div class="grid grid-cols-2 gap-6 pt-4 border-t border-neutral-100 text-xs">
-                    <div>
-                        <p class="text-neutral-600 text-[11px]">Alias</p>
-                        <p class="font-medium text-neutral-800 mt-0.5">{{ $laporan->user?->profilPelapor?->alias ?? 'Alias tidak tersedia' }}</p>
-                    </div>
+                @if ($bolehLihatDetail)
+                {{-- Metadata. Alias pelapor sengaja tidak ditampilkan: halaman ini publik
+                     (siapa pun yang memegang kode bisa membukanya), jadi identitas pelapor
+                     tidak boleh muncul di sini (PBI-17). --}}
+                <div class="pt-4 border-t border-neutral-100 text-xs">
                     <div>
                         <p class="text-neutral-600 text-[11px]">Kategori</p>
                         <p class="font-medium text-neutral-800 mt-0.5">
@@ -206,6 +209,11 @@
                         Periksa kembali melalui kode laporan ini saat Anda merasa aman.
                     </p>
                 </div>
+                @else
+                    <x-card class="text-xs leading-relaxed text-neutral-600">
+                        Halaman ini hanya menampilkan kode, status, dan waktu pembaruan. Untuk melihat isi laporan atau mengirim pesan ke tim pendamping, masuk dengan akun pelapor yang memiliki laporan ini.
+                    </x-card>
+                @endif
             </div>
 
             {{-- Right Column: Tahapan Laporan Stepper (Figma Exact) --}}

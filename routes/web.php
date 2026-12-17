@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\JadwalKonselingController as AdminJadwalKonseling
 use App\Http\Controllers\Admin\KegiatanEdukasiController as AdminKegiatanEdukasiController;
 use App\Http\Controllers\Admin\KonselorController as AdminKonselorController;
 use App\Http\Controllers\Admin\PengumumanController as AdminPengumumanController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\ArtikelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Konselor\JadwalKonselingController as KonselorJadwalKon
 use App\Http\Controllers\KonselorProfilController;
 use App\Http\Controllers\LaporanKasusController;
 use App\Http\Controllers\LogPenangananController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PenangananKasusController;
 use App\Http\Controllers\PengumumanPublikController;
 use App\Http\Controllers\PendaftaranKegiatanController;
@@ -51,6 +53,14 @@ Route::controller(AuthController::class)->group(function () {
     Route::get('/register', 'showRegister')->name('register');
     Route::post('/register', 'register');
     Route::post('/logout', 'logout')->name('logout');
+});
+
+// UAT-006: Lupa Password. Permintaan tautan dibatasi supaya tidak dipakai untuk membanjiri email.
+Route::controller(PasswordResetController::class)->group(function () {
+    Route::get('/lupa-password', 'showRequestForm')->name('password.request');
+    Route::post('/lupa-password', 'sendResetLink')->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', 'showResetForm')->name('password.reset');
+    Route::post('/reset-password', 'reset')->middleware('throttle:10,1')->name('password.update');
 });
 
 // Pelaporan Kasus: khusus Pelapor yang sudah login (Tabel 3.1.2 & alur Gambar 2.3.2).
@@ -99,6 +109,8 @@ Route::middleware(['auth', 'pelapor'])->group(function () {
     Route::controller(ProfilPelaporController::class)->prefix('profil-pelapor')->name('profil-pelapor.')->group(function () {
         Route::get('/', 'edit')->name('edit');
         Route::put('/', 'update')->name('update');
+        Route::post('/reset-alias', 'resetAlias')->name('reset-alias');
+        Route::delete('/', 'destroy')->name('destroy');
     });
 
     // PBI-16: Manajemen Laporan Kasus (Detail, Edit, Batalkan, & Lampiran Privat)
@@ -178,6 +190,11 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
 
     Route::resource('konselor', AdminKonselorController::class)
         ->parameters(['konselor' => 'konselor']);
+
+    // FR-07 / UAT-007: Admin Kasus mengelola akun pengguna. Tanpa hapus, akun cukup dinonaktifkan.
+    Route::resource('users', AdminUserController::class)
+        ->except(['show', 'destroy'])
+        ->parameters(['users' => 'user']);
 
     /*
     |--------------------------------------------------------------------------

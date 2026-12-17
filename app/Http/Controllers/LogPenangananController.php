@@ -40,10 +40,10 @@ class LogPenangananController extends Controller
             ->with([
                 'user:user_id,role_id,nama_tampilan',
                 'user.role:role_id,nama_role',
-                'penangananKasus.laporanKasus:laporan_id,status_id,kode_laporan,judul,kategori_kekerasan',
+                'penangananKasus.laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim,kategori_kekerasan',
                 'penangananKasus.laporanKasus.statusKasus:status_id,nama_status',
                 'penangananKasus.petugas:user_id,nama_tampilan',
-                'laporanKasus:laporan_id,status_id,kode_laporan,judul',
+                'laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim',
                 'laporanKasus.statusKasus:status_id,nama_status',
             ])
             ->when($search !== '', function (Builder $query) use ($search): void {
@@ -92,7 +92,7 @@ class LogPenangananController extends Controller
 
         $daftarPenanganan = PenangananKasus::query()
             ->with([
-                'laporanKasus:laporan_id,status_id,kode_laporan,judul',
+                'laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim',
                 'laporanKasus.statusKasus:status_id,nama_status',
                 'petugas:user_id,nama_tampilan',
             ])
@@ -134,7 +134,7 @@ class LogPenangananController extends Controller
 
         $penangananAktif = PenangananKasus::query()
             ->with([
-                'laporanKasus:laporan_id,status_id,kode_laporan,judul',
+                'laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim',
                 'laporanKasus.statusKasus:status_id,nama_status',
                 'petugas:user_id,nama_tampilan',
             ])
@@ -194,10 +194,10 @@ class LogPenangananController extends Controller
         $logPenanganan->load([
             'user:user_id,role_id,nama_tampilan',
             'user.role:role_id,nama_role',
-            'penangananKasus.laporanKasus:laporan_id,status_id,kode_laporan,judul,kategori_kekerasan',
+            'penangananKasus.laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim,kategori_kekerasan',
             'penangananKasus.laporanKasus.statusKasus:status_id,nama_status',
             'penangananKasus.petugas:user_id,nama_tampilan',
-            'laporanKasus:laporan_id,status_id,kode_laporan,judul,kategori_kekerasan',
+            'laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim,kategori_kekerasan',
             'laporanKasus.statusKasus:status_id,nama_status',
         ]);
 
@@ -205,7 +205,7 @@ class LogPenangananController extends Controller
             ->with([
                 'user:user_id,role_id,nama_tampilan',
                 'user.role:role_id,nama_role',
-                'penangananKasus.laporanKasus:laporan_id,status_id,kode_laporan,judul',
+                'penangananKasus.laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim',
                 'penangananKasus.laporanKasus.statusKasus:status_id,nama_status',
             ])
             ->when(
@@ -230,7 +230,7 @@ class LogPenangananController extends Controller
     public function edit(LogPenanganan $logPenanganan): View
     {
         $logPenanganan->load([
-            'penangananKasus.laporanKasus:laporan_id,status_id,kode_laporan,judul',
+            'penangananKasus.laporanKasus:laporan_id,user_id,status_id,kode_laporan,judul,mode_anonim',
             'penangananKasus.laporanKasus.statusKasus:status_id,nama_status',
             'penangananKasus.petugas:user_id,nama_tampilan',
         ]);

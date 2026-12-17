@@ -8,11 +8,21 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    /** Jumlah percobaan login gagal sebelum diblokir sementara (NFR-01). */
+    private const BATAS_PERCOBAAN_LOGIN = 5;
+
+    /** Lama blokir sementara setelah batas terlampaui, dalam detik. */
+    private const DURASI_BLOKIR_LOGIN_DETIK = 60;
+
     public function showLogin(): View
     {
         return view('auth.login', ['title' => 'Masuk - RuangAman']);
@@ -25,10 +35,34 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        // NFR-01: batasi percobaan login per kombinasi email dan alamat IP.
+        $kunciBatas = Str::lower($credentials['email']).'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($kunciBatas, self::BATAS_PERCOBAAN_LOGIN)) {
+            $detik = RateLimiter::availableIn($kunciBatas);
+
+            throw ValidationException::withMessages([
+                'email' => "Terlalu banyak percobaan masuk. Silakan coba lagi dalam {$detik} detik.",
+            ])->redirectTo(route('login'));
+        }
+
+        // Hanya akun berstatus aktif yang boleh masuk (UAT-005).
+        if (Auth::attempt($credentials + ['status' => 'aktif'], $request->boolean('remember'))) {
+            RateLimiter::clear($kunciBatas);
             $request->session()->regenerate();
 
             return redirect()->intended(route('dashboard'))->with('success', 'Selamat datang kembali.');
+        }
+
+        RateLimiter::hit($kunciBatas, self::DURASI_BLOKIR_LOGIN_DETIK);
+
+        // Pesan khusus hanya untuk pemilik akun nonaktif yang kata sandinya benar,
+        // supaya status akun orang lain tidak bisa ditebak lewat formulir login.
+        $akun = User::query()->where('email', $credentials['email'])->first();
+        if ($akun !== null && $akun->status !== 'aktif' && Hash::check($credentials['password'], $akun->password_hash)) {
+            return back()->withErrors([
+                'email' => 'Akun Anda sedang tidak aktif. Hubungi Admin Kasus untuk mengaktifkannya kembali.',
+            ])->onlyInput('email');
         }
 
         return back()->withErrors([
@@ -51,8 +85,10 @@ class AuthController extends Controller
         $data = $request->validate([
             'nama_tampilan' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'alias' => ['required', 'string', 'max:100'],
+            'alias' => ['required', 'string', 'max:100', 'unique:profil_pelapor,alias'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+        ], [
+            'alias.unique' => 'Alias ini sudah dipakai pelapor lain. Silakan pilih alias lain.',
         ]);
 
         $rolePelapor = Role::query()->where('nama_role', 'Pelapor')->firstOrFail();

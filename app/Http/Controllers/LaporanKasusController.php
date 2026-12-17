@@ -169,7 +169,7 @@ class LaporanKasusController extends Controller
 
         return redirect()
             ->route('laporan.index')
-            ->with('success', 'Laporan berhasil dibatalkan dan dihapus.');
+            ->with('success', 'Laporan berhasil ditarik.');
     }
 
     /**
@@ -238,6 +238,9 @@ class LaporanKasusController extends Controller
         return view('laporan.track-result', [
             'title' => 'Lacak Laporan — RuangAman',
             'laporan' => $laporan,
+            // FR-14: halaman publik hanya memuat kode, status, dan waktu pembaruan.
+            // Isi laporan hanya untuk pelapor yang sedang masuk dan memiliki laporan ini.
+            'bolehLihatDetail' => $laporan !== null && $this->pemilikLaporan($laporan),
             'kode_laporan' => $kode,
             'tidakDitemukan' => $laporan === null,
         ]);
@@ -252,12 +255,17 @@ class LaporanKasusController extends Controller
 
         $laporan = LaporanKasus::query()->where('kode_laporan', $request->input('kode_laporan'))->firstOrFail();
 
+        // Kode saja tidak cukup untuk menulis ke kasus: harus pelapor yang masuk dan memiliki laporan ini.
+        abort_unless($this->pemilikLaporan($laporan), 403, 'Masuk dengan akun pelapor yang memiliki laporan ini untuk mengirim pesan.');
+
         DB::table('log_penanganan')->insert([
             'laporan_id' => $laporan->laporan_id,
             'penanganan_id' => $laporan->penangananKasus?->penanganan_id,
             'user_id' => Auth::id() ?? $laporan->user_id,
             'jenis_log' => 'manual_catatan',
-            'aktivitas' => 'Pesan dari ' . (Auth::check() ? Auth::user()->nama_tampilan : 'Pelapor (Anonim)') . ': ' . $request->input('pesan'),
+            // Nama pengirim tidak ditulis ke teks log agar mode anonim tetap terjaga (PBI-17).
+            // Identitas pembuat ditampilkan lewat LogPenanganan::namaPembuatAman().
+            'aktivitas' => 'Pesan dari pelapor: ' . $request->input('pesan'),
             'waktu' => now(),
             'created_at' => now(),
         ]);
@@ -291,6 +299,14 @@ class LaporanKasusController extends Controller
 
         return $this->arahkanKeHasil($laporan->kode_laporan)
             ->with('success', 'Laporan berhasil ditautkan ke akun Anda. Riwayat sekarang tersimpan di dashboard.');
+    }
+
+    private function pemilikLaporan(LaporanKasus $laporan): bool
+    {
+        return Auth::check()
+            && Auth::user()->isPelapor()
+            && ! $laporan->bisaDitautkan()
+            && (int) Auth::id() === (int) $laporan->user_id;
     }
 
     private function arahkanKeHasil(string $kode): RedirectResponse

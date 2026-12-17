@@ -45,11 +45,12 @@
                        value="{{ old('alias', $profil->alias ?? $user->nama_tampilan) }}"
                        required
                        minlength="3"
-                       maxlength="50"
+                       maxlength="100"
                        placeholder="Contoh: Bintang Laut"
                        class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200">
                 <p class="mt-1.5 text-xs text-slate-500">
                     Nama samaran ini ditampilkan di bilah navigasi dan digunakan untuk melindungi identitas asli Anda.
+                    Alias tidak boleh sama dengan alias pelapor lain.
                 </p>
             </div>
 
@@ -103,6 +104,78 @@
                 </button>
             </div>
         </form>
+
+        {{-- Reset alias (PBI-17) --}}
+        <div class="mt-8 border-t border-slate-100 pt-6">
+            <h2 class="text-base font-semibold text-slate-900">Reset alias</h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Ganti alias Anda dengan alias acak, misalnya <span class="font-mono">Pelapor-7KQ2</span>.
+                Kontak tambahan dan preferensi mode anonim tidak berubah.
+            </p>
+            <button type="button"
+                    @click="$dispatch('open-confirm-modal', {{ Js::from([
+                        'title' => 'Reset alias',
+                        'message' => 'Alias Anda saat ini (“' . $profil->alias . '”) akan diganti dengan alias acak. Lanjutkan?',
+                        'action' => route('profil-pelapor.reset-alias'),
+                        'method' => 'POST',
+                        'confirmText' => 'Ya, reset alias',
+                        'confirmVariant' => 'brand',
+                    ]) }})"
+                    class="mt-4 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
+                Reset alias
+            </button>
+        </div>
+
+        {{-- Hapus akun (PBI-17, UAT-021) --}}
+        <div class="mt-8 rounded-xl border border-red-200 bg-red-50/60 p-5"
+             x-data="{ modalHapus: {{ $errors->has('password') ? 'true' : 'false' }} }"
+             @keydown.escape.window="modalHapus = false">
+            <h2 class="text-base font-semibold text-red-800">Hapus akun</h2>
+            <p class="mt-1 text-sm leading-relaxed text-red-700">
+                Akun, alias, dan kontak tambahan Anda dihapus permanen. Laporan yang sudah Anda kirim
+                tetap tersimpan agar kasus bisa terus ditangani, tetapi semuanya menjadi laporan anonim
+                tanpa pemilik.
+            </p>
+            <button type="button"
+                    @click="modalHapus = true; $nextTick(() => $refs.passwordHapus.focus())"
+                    class="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
+                Hapus akun
+            </button>
+
+            {{-- Modal konfirmasi hapus akun --}}
+            <div x-show="modalHapus" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4"
+                 role="dialog" aria-modal="true" aria-labelledby="judul-modal-hapus">
+                <div class="fixed inset-0 bg-neutral-900/50" @click="modalHapus = false"></div>
+                <form method="POST" action="{{ route('profil-pelapor.destroy') }}"
+                      class="relative w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-left shadow-lg">
+                    @csrf
+                    @method('DELETE')
+                    <h3 id="judul-modal-hapus" class="text-base font-bold text-slate-900">Hapus akun secara permanen?</h3>
+                    <p class="text-sm leading-relaxed text-slate-600">
+                        Tindakan ini tidak bisa dibatalkan. Masukkan kata sandi untuk melanjutkan.
+                    </p>
+                    <div>
+                        <label for="password_hapus" class="mb-1.5 block text-sm font-semibold text-slate-700">Kata sandi</label>
+                        <input type="password" id="password_hapus" name="password" required
+                               autocomplete="current-password" x-ref="passwordHapus"
+                               class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-200">
+                        @error('password')
+                            <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+                        <button type="button" @click="modalHapus = false"
+                                class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            Batal
+                        </button>
+                        <button type="submit"
+                                class="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700">
+                            Ya, hapus akun
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 

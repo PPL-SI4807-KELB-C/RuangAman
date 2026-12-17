@@ -39,6 +39,7 @@ class CaseApprovalService
         return DB::transaction(function () use ($laporanId, $targetStatusId, $actorUserId, $catatan, $assignedPetugasId) {
             $laporan = DB::table('laporan_kasus')
                 ->where('laporan_id', $laporanId)
+                ->whereNull('deleted_at') // Laporan yang ditarik pelapor tidak bisa diproses lagi.
                 ->lockForUpdate()
                 ->first();
 

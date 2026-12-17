@@ -136,6 +136,33 @@ class BatasRoleDanDashboardTest extends TestCase
         $this->assertStringNotContainsString($bukanPunya->kode_laporan, $response->getContent());
     }
 
+    public function test_dashboard_admin_memuat_grafik_chartjs_dengan_data_status(): void
+    {
+        $this->buatLaporan($this->pelaporUser, 'KODEGRAFIKADM');
+
+        $response = $this->actingAs($this->adminUser)->get(route('dashboard'))->assertOk();
+        $response->assertSee('grafik(', false);
+        $response->assertSee('Grafik donat komposisi laporan menurut status');
+        $response->assertSee('Grafik batang aktivitas konseling per bulan');
+    }
+
+    public function test_dashboard_pelapor_grafik_hanya_menghitung_laporan_milik_sendiri(): void
+    {
+        $this->buatLaporan($this->pelaporUser, 'KODEGRAFIKPLP');
+        $this->buatLaporan($this->adminUser, 'KODEGRAFIKLAIN');
+
+        $grafik = $this->actingAs($this->pelaporUser)->get(route('dashboard'))->assertOk()
+            ->viewData('grafikStatus');
+
+        $this->assertSame(1, array_sum($grafik['data']['datasets'][0]['data']));
+    }
+
+    public function test_dashboard_pelapor_tanpa_laporan_tidak_menggambar_grafik(): void
+    {
+        $response = $this->actingAs($this->pelaporUser)->get(route('dashboard'))->assertOk();
+        $this->assertStringNotContainsString('grafik(', $response->getContent());
+    }
+
     public function test_dashboard_memerlukan_login(): void
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
@@ -166,7 +193,11 @@ class BatasRoleDanDashboardTest extends TestCase
         $response->assertRedirect(route('lacak.hasil'));
         $this->assertStringNotContainsString('KODEURLAMAN', $response->headers->get('Location'));
 
-        $this->get(route('lacak.hasil'))->assertOk()->assertSee($laporan->kronologi);
+        // Tamu hanya melihat kode dan status, bukan isi laporan (FR-14).
+        $this->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kode_laporan)
+            ->assertDontSee($laporan->kronologi);
     }
 
     public function test_lacak_dibatasi_rate_limit(): void
@@ -243,5 +274,62 @@ class BatasRoleDanDashboardTest extends TestCase
             'role_id' => Role::where('nama_role', 'Pelapor')->firstOrFail()->role_id,
             'status' => 'aktif',
         ]);
+    }
+
+    public function test_halaman_lacak_publik_tidak_menampilkan_alias_pelapor(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEALIASPUBLIK');
+        $alias = $this->pelaporUser->profilPelapor->alias;
+
+        $this->post(route('lacak.cari'), ['kode_laporan' => $laporan->kode_laporan])
+            ->assertRedirect(route('lacak.hasil'));
+
+        $this->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kode_laporan)
+            ->assertDontSee($alias);
+    }
+
+    public function test_tamu_hanya_melihat_kode_status_dan_waktu_pembaruan(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEFR14TAMU');
+
+        $this->post(route('lacak.cari'), ['kode_laporan' => $laporan->kode_laporan]);
+
+        $this->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kode_laporan)
+            ->assertSee('Terakhir diperbarui')
+            ->assertDontSee($laporan->kronologi)
+            ->assertDontSee('Kronologi yang Anda bagikan')
+            ->assertDontSee('Lampiran pendukung')
+            ->assertDontSee('Kategori')
+            ->assertDontSee('Kirim balasan atau pertanyaan');
+    }
+
+    public function test_pemilik_laporan_yang_masuk_melihat_detail(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEFR14PEMILIK');
+
+        $this->actingAs($this->pelaporUser)
+            ->post(route('lacak.cari'), ['kode_laporan' => $laporan->kode_laporan]);
+
+        $this->actingAs($this->pelaporUser)
+            ->get(route('lacak.hasil'))
+            ->assertOk()
+            ->assertSee($laporan->kronologi)
+            ->assertSee('Kirim balasan atau pertanyaan');
+    }
+
+    public function test_tamu_tidak_bisa_mengirim_pesan_hanya_dengan_kode(): void
+    {
+        $laporan = $this->buatLaporan($this->pelaporUser, 'KODEFR14PESAN');
+
+        $this->post(route('lacak.pesan'), [
+            'kode_laporan' => $laporan->kode_laporan,
+            'pesan' => 'Pesan tanpa login.',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('log_penanganan', ['laporan_id' => $laporan->laporan_id]);
     }
 }
