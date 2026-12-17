@@ -62,14 +62,21 @@
         </div>
 
         <x-card>
-            <h2 class="text-sm font-semibold text-neutral-900 mb-4">Informasi Jadwal &amp; Pelapor</h2>
-            @if ($jadwalInfo)
-                <dl class="space-y-3 text-xs">
-                    <div>
-                        <dt class="text-[11px] font-medium uppercase tracking-wider text-neutral-600">Konselor</dt>
-                        <dd class="mt-1 font-medium text-neutral-900">{{ $jadwalInfo->nama_konselor }}</dd>
-                        <dd class="text-[11px] text-neutral-600">{{ $jadwalInfo->spesialisasi_konselor }}</dd>
-                    </div>
+            <h2 class="text-sm font-semibold text-neutral-900 mb-4">Informasi Kasus, Konselor &amp; Jadwal</h2>
+            <dl class="space-y-3 text-xs">
+                <div>
+                    <dt class="text-[11px] font-medium uppercase tracking-wider text-neutral-600">Laporan Kasus</dt>
+                    <dd class="mt-1 font-semibold text-neutral-900">
+                        {{ $sesi->laporanKasus?->kode_laporan ?? '-' }}
+                    </dd>
+                    <dd class="text-[11px] text-neutral-600">{{ $sesi->laporanKasus?->judul ?? '-' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-medium uppercase tracking-wider text-neutral-600">Konselor</dt>
+                    <dd class="mt-1 font-medium text-neutral-900">{{ $sesi->konselor?->nama ?? ($jadwalInfo->nama_konselor ?? '-') }}</dd>
+                    <dd class="text-[11px] text-neutral-600">{{ $sesi->konselor?->spesialisasi ?? ($jadwalInfo->spesialisasi_konselor ?? '-') }}</dd>
+                </div>
+                @if ($jadwalInfo)
                     <div>
                         <dt class="text-[11px] font-medium uppercase tracking-wider text-neutral-600">Alias Pelapor</dt>
                         <dd class="mt-1 font-semibold text-neutral-900">
@@ -77,19 +84,22 @@
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-[11px] font-medium uppercase tracking-wider text-neutral-600">Waktu</dt>
+                        <dt class="text-[11px] font-medium uppercase tracking-wider text-neutral-600">Waktu Jadwal</dt>
                         <dd class="mt-1 text-neutral-800">
                             {{ \Illuminate\Support\Carbon::parse($jadwalInfo->tanggal)->translatedFormat('l, d F Y') }}<br>
                             {{ substr((string) $jadwalInfo->waktu_mulai, 0, 5) }}&ndash;{{ substr((string) $jadwalInfo->waktu_selesai, 0, 5) }} WIB
                         </dd>
                     </div>
-                </dl>
-                <p class="mt-4 text-[11px] text-neutral-600">
-                    Email dan identitas asli pelapor disembunyikan sesuai kebijakan privasi RuangAman.
-                </p>
-            @else
-                <p class="text-xs text-neutral-600">Informasi jadwal tidak ditemukan.</p>
-            @endif
+                @else
+                    <div>
+                        <dt class="text-[11px] font-medium uppercase tracking-wider text-neutral-600">Jadwal Konseling</dt>
+                        <dd class="mt-1 text-neutral-600">Dicatat tanpa tautan jadwal konseling.</dd>
+                    </div>
+                @endif
+            </dl>
+            <p class="mt-4 text-[11px] text-neutral-600">
+                Email dan identitas asli pelapor disembunyikan sesuai kebijakan privasi RuangAman.
+            </p>
         </x-card>
     </div>
 </div>

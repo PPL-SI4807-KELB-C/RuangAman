@@ -4,6 +4,21 @@ Semua perubahan tercatat dalam format standar changelog
 
 ---
 
+## [PKBC-23: Perbaikan Review PM PBI-15] - 2026-12-12
+
+### Ditambahkan (Added)
+- **Migrasi Baru**: `database/migrations/2026_12_12_000032_update_sesi_konseling_table_for_pbi15.php` menambahkan `laporan_id` (FK ke `laporan_kasus.laporan_id`), `konselor_id` (FK ke `konselor.konselor_id`), mengubah `jadwal_id` menjadi `nullable`, serta menambahkan `deleted_at` (*soft deletes*).
+- **Riwayat Sesi per Laporan**: `SesiKonselingController::index()` dan `resources/views/sesi-konseling/index.blade.php` kini mendukung filter `laporan_id` serta pencarian kode/judul laporan.
+
+### Diubah (Changed)
+- `app/Models/SesiKonseling.php`: Mengaktifkan trait `SoftDeletes` serta menambahkan relasi `laporanKasus()`, `konselor()`, dan `jadwalKonseling()`.
+- `app/Policies/SesiKonselingPolicy.php`: Otorisasi konselor kini memeriksa penugasan kasus pada `penanganan_kasus` (`laporan_id` + `petugas_id`), bukan sekadar kepemilikan jadwal.
+- `app/Services/SesiKonselingService.php`: Menghapus mutasi status `jadwal_konseling` (menjaga independensi tabel PBI-14), mengganti `hapusPermanen()` menjadi `hapus()` (*soft delete*), dan membatasi `jadwalBelumBersesi()` ke jadwal berstatus `dipesan` dengan `tanggal <= hari ini`.
+- `app/Http/Requests/StoreSesiKonselingRequest.php` & `resources/views/sesi-konseling/_form.blade.php`: Mewajibkan `laporan_id` + `konselor_id`, menjadikan `jadwal_id` opsional (`nullable`), serta menolak jadwal berstatus `tersedia` atau tanggal masa depan.
+- `tests/Feature/Pbi15ManajemenSesiKonselingTest.php`: Menambahkan pengujian sesi tanpa `jadwal_id`, filter riwayat per laporan, otorisasi berbasis `penanganan_kasus`, *soft delete*, non-mutasi `jadwal_konseling`, serta penolakan jadwal kosong dan jadwal masa depan.
+
+---
+
 ## [PKBC-23: PBI-15 Manajemen Sesi Konseling] - 2026-12-03
 
 ### Ditambahkan (Added)

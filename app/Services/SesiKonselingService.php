@@ -12,7 +12,8 @@ class SesiKonselingService
 {
     /**
      * Mencatat hasil sesi konseling baru dalam transaksi terkunci.
-     * Satu jadwal hanya boleh memiliki satu catatan sesi konseling.
+     * Sesi merujuk laporan_id + konselor_id dengan jadwal_id opsional (nullable).
+     * Tidak memutasi tabel jadwal_konseling milik PBI-14.
      *
      * @param  array<string, mixed>  $data
      *
@@ -21,35 +22,38 @@ class SesiKonselingService
     public function buat(array $data): SesiKonseling
     {
         return DB::transaction(function () use ($data): SesiKonseling {
-            $jadwal = DB::table('jadwal_konseling')
-                ->where('jadwal_id', $data['jadwal_id'])
-                ->lockForUpdate()
-                ->first();
+            $jadwalId = ! empty($data['jadwal_id']) ? (int) $data['jadwal_id'] : null;
 
-            if (! $jadwal) {
-                throw new DomainException('Jadwal konseling yang dipilih tidak ditemukan.');
+            if ($jadwalId !== null) {
+                $jadwal = DB::table('jadwal_konseling')
+                    ->where('jadwal_id', $jadwalId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $jadwal) {
+                    throw new DomainException('Jadwal konseling yang dipilih tidak ditemukan.');
+                }
+
+                if ($jadwal->status !== 'dipesan') {
+                    throw new DomainException('Sesi konseling hanya dapat dicatat untuk jadwal yang sudah dipesan.');
+                }
+
+                if ((string) $jadwal->tanggal > now()->toDateString()) {
+                    throw new DomainException('Sesi konseling hanya dapat dicatat untuk jadwal yang tanggalnya hari ini atau sudah lewat.');
+                }
+
+                if (SesiKonseling::query()->where('jadwal_id', $jadwal->jadwal_id)->exists()) {
+                    throw new DomainException('Jadwal konseling ini sudah memiliki catatan sesi konseling.');
+                }
             }
 
-            if (SesiKonseling::query()->where('jadwal_id', $jadwal->jadwal_id)->exists()) {
-                throw new DomainException('Jadwal konseling ini sudah memiliki catatan sesi konseling.');
-            }
-
-            $sesi = SesiKonseling::query()->create([
-                'jadwal_id' => $jadwal->jadwal_id,
+            return SesiKonseling::query()->create([
+                'laporan_id' => (int) $data['laporan_id'],
+                'konselor_id' => (int) $data['konselor_id'],
+                'jadwal_id' => $jadwalId,
                 'catatan' => $data['catatan'],
                 'hasil' => $data['hasil'],
             ]);
-
-            if ($jadwal->status === 'dipesan') {
-                DB::table('jadwal_konseling')
-                    ->where('jadwal_id', $jadwal->jadwal_id)
-                    ->update([
-                        'status' => 'selesai',
-                        'updated_at' => now(),
-                    ]);
-            }
-
-            return $sesi;
         });
     }
 
@@ -69,9 +73,9 @@ class SesiKonselingService
     }
 
     /**
-     * Menghapus permanen catatan sesi konseling.
+     * Menghapus (soft delete) catatan sesi konseling.
      */
-    public function hapusPermanen(SesiKonseling $sesi): void
+    public function hapus(SesiKonseling $sesi): void
     {
         DB::transaction(function () use ($sesi): void {
             /** @var SesiKonseling $locked */
@@ -85,7 +89,8 @@ class SesiKonselingService
     }
 
     /**
-     * Mengambil daftar jadwal konseling yang belum memiliki catatan sesi.
+     * Mengambil daftar jadwal konseling berstatus 'dipesan' dengan tanggal <= hari ini
+     * yang belum memiliki catatan sesi aktif (non-soft-deleted).
      *
      * @return Collection<int, object>
      */
@@ -95,10 +100,13 @@ class SesiKonselingService
             ->join('konselor', 'konselor.konselor_id', '=', 'jadwal_konseling.konselor_id')
             ->leftJoin('users', 'users.user_id', '=', 'jadwal_konseling.user_id')
             ->leftJoin('profil_pelapor', 'profil_pelapor.user_id', '=', 'jadwal_konseling.user_id')
+            ->where('jadwal_konseling.status', 'dipesan')
+            ->whereDate('jadwal_konseling.tanggal', '<=', now()->toDateString())
             ->whereNotExists(function ($query): void {
                 $query->select(DB::raw(1))
                     ->from('sesi_konseling')
-                    ->whereColumn('sesi_konseling.jadwal_id', 'jadwal_konseling.jadwal_id');
+                    ->whereColumn('sesi_konseling.jadwal_id', 'jadwal_konseling.jadwal_id')
+                    ->whereNull('sesi_konseling.deleted_at');
             })
             ->when($konselor !== null, function ($query) use ($konselor): void {
                 $query->where('jadwal_konseling.konselor_id', $konselor->konselor_id);
