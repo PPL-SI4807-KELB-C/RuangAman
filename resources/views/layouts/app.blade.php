@@ -26,23 +26,27 @@
     {{-- Modal konfirmasi global: dipakai semua tombol hapus/nonaktifkan di aplikasi --}}
     <x-confirm-modal />
 
+    {{-- PKBC-66: pengguna yang login memakai sidebar kiri dengan submenu; tamu tetap memakai menu atas --}}
+    @php($varMenu = auth()->check() ? 'sidebarOpen' : 'mobileMenuOpen')
+    <div x-data="navSidebar()" class="@auth lg:flex @endauth">
+    @auth
+        @include('layouts.partials.sidebar')
+    @endauth
+    <div class="min-w-0 flex-1">
+
     {{-- Navigation Header (Figma Exact) --}}
     <header class="w-full border-b border-neutral-200 bg-white sticky top-0 z-40" x-data="{ mobileMenuOpen: false }">
         <div class="mx-auto max-w-screen-2xl flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6 py-4">
             {{-- Logo --}}
-            <a href="{{ url('/') }}" class="shrink-0 whitespace-nowrap rounded hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2" aria-label="RuangAman — beranda">
+            <a href="{{ url('/') }}" class="@auth lg:hidden @endauth shrink-0 whitespace-nowrap rounded hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2" aria-label="RuangAman — beranda">
                 <x-logo />
             </a>
 
-            {{-- Center Navigation Links --}}
+            {{-- Center Navigation Links (tamu) --}}
+            @guest
             <nav class="hidden min-[1360px]:flex items-center gap-4 text-sm font-medium text-neutral-600" aria-label="Navigasi utama">
                 <a href="{{ url('/') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors">Beranda</a>
                 <a href="{{ url('/#layanan') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors">Layanan</a>
-                @auth
-                    @if (Auth::user()->isPelapor())
-                        <a href="{{ route('laporan.create') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('laporan.*') ? 'text-neutral-900 font-semibold' : '' }}">Pelaporan</a>
-                    @endif
-                @endauth
                 <a href="{{ route('lacak.form') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('lacak.*') ? 'text-neutral-900 font-semibold' : '' }}">Lacak laporan</a>
                 <a href="{{ route('artikel.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('artikel.*') ? 'text-neutral-900 font-semibold' : '' }}">Artikel</a>
                 <a href="{{ route('kegiatan.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('kegiatan.*') ? 'text-neutral-900 font-semibold' : '' }}">Kegiatan</a>
@@ -62,45 +66,11 @@
                     </div>
                 </div>
 
-                @can('admin-kasus')
-                    <div class="h-4 w-px shrink-0 bg-neutral-300"></div>
-                    <div class="relative shrink-0" x-data="{ adminMenuOpen: false }" @click.outside="adminMenuOpen = false">
-                        <button type="button" @click="adminMenuOpen = !adminMenuOpen" :aria-expanded="adminMenuOpen.toString()"
-                            class="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-neutral-900 transition-colors hover:text-neutral-700 {{ request()->routeIs('admin.*') || request()->routeIs('instansi.*') ? 'underline underline-offset-4' : '' }}">
-                            <span>Ruang Admin</span>
-                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        <div x-show="adminMenuOpen" x-cloak x-transition
-                            class="absolute right-0 z-50 mt-2 w-64 rounded-xl border border-neutral-200/70 bg-white p-1.5 shadow-lg">
-                            <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">Penanganan Kasus</p>
-                            <a href="{{ route('admin.status-kasus.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.status-kasus.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Status Kasus</a>
-                            <a href="{{ route('admin.penanganan-kasus.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.penanganan-kasus.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Penugasan Kasus</a>
-                            <a href="{{ route('log-penanganan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('log-penanganan.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Log Penanganan</a>
-                            <a href="{{ route('admin.kegiatan-edukasi.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.kegiatan-edukasi.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Kegiatan Edukasi</a>
-                            <a href="{{ route('admin.konselor.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.konselor.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Data Konselor</a>
-                            <a href="{{ route('admin.users.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.users.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Akun Pengguna</a>
-                            <a href="{{ route('admin.jadwal-konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.jadwal-konseling.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Jadwal Konseling</a>
-                            <a href="{{ route('sesi-konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('sesi-konseling.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Sesi Konseling</a>
-                            <a href="{{ route('instansi.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('instansi.*') && !request()->routeIs('instansi.publik') || request()->routeIs('admin.instansi.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Instansi Bantuan</a>
-                            <div class="my-1.5 border-t border-neutral-200/70"></div>
-                            <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">Tata Kelola Konten</p>
-                            <a href="{{ route('admin.artikel.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.artikel.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Artikel Edukasi</a>
-                            <a href="{{ route('admin.kategori-artikel.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.kategori-artikel.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Kategori Artikel</a>
-                            <a href="{{ route('admin.feedback-artikel.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.feedback-artikel.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Feedback Artikel</a>
-                            <a href="{{ route('admin.halaman-informasi.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.halaman-informasi.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Halaman Informasi</a>
-                            <a href="{{ route('admin.glosarium.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.glosarium.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Glosarium KBG</a>
-                            <a href="{{ route('admin.pengumuman.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.pengumuman.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Pengumuman</a>
-                            <a href="{{ route('admin.faq.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.faq.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">FAQ / Pusat Bantuan</a>
-                            <a href="{{ route('admin.notifikasi-sistem.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('admin.notifikasi-sistem.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Notifikasi Sistem</a>
-                        </div>
-                    </div>
-                @endcan
             </nav>
+            @endguest
 
             {{-- Right Actions: Auth Status & Quick Exit Button --}}
-            <div class="flex shrink-0 items-center gap-2 sm:gap-4">
+            <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
                 @auth
                     @can('kelola-notifikasi')
                         {{-- PBI-18: Lonceng Notifikasi --}}
@@ -123,48 +93,6 @@
                             @endif
                         </a>
                     @endcan
-                    <div class="relative hidden min-[1360px]:block" x-data="{ akunMenuOpen: false }" @click.outside="akunMenuOpen = false">
-                        <button type="button" @click="akunMenuOpen = !akunMenuOpen" :aria-expanded="akunMenuOpen.toString()" aria-label="Menu akun"
-                            class="inline-flex items-center gap-2 whitespace-nowrap text-xs font-medium text-neutral-700 transition-colors hover:text-neutral-900">
-                            <span class="h-2 w-2 shrink-0 rounded-full bg-brand-600"></span>
-                            <span>Akun</span>
-                            <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        <div x-show="akunMenuOpen" x-cloak x-transition
-                            class="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-neutral-200/70 bg-white p-1.5 shadow-lg">
-                            <p class="truncate px-3 pb-1 pt-2 text-sm font-semibold text-neutral-900">{{ Auth::user()->nama_tampilan }}</p>
-                            <p class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">{{ Auth::user()->role?->nama_role ?? 'User' }}</p>
-                            <a href="{{ route('dashboard') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('dashboard') ? 'bg-neutral-50 text-neutral-900' : '' }}">Dashboard Saya</a>
-                            @can('kelola-notifikasi')
-                                <a href="{{ route('notifikasi.index') }}" class="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('notifikasi.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">
-                                    <span>Notifikasi</span>
-                                    @if (($jumlahNotifikasiBelumDibaca ?? 0) > 0)
-                                        <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-safety-rose px-1.5 py-0.5 text-[10px] font-bold text-white">{{ $jumlahNotifikasiBelumDibaca > 99 ? '99+' : $jumlahNotifikasiBelumDibaca }}</span>
-                                    @endif
-                                </a>
-                            @endcan
-                            @if (Auth::user()->isPelapor())
-                                <a href="{{ route('laporan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('laporan.index', 'laporan.show', 'laporan.edit') ? 'bg-neutral-50 text-neutral-900' : '' }}">Laporan Saya</a>
-                                <a href="{{ route('konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('konseling.index') ? 'bg-neutral-50 text-neutral-900' : '' }}">Pesan Konseling</a>
-                                <a href="{{ route('konseling.jadwal-saya') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('konseling.jadwal-saya') ? 'bg-neutral-50 text-neutral-900' : '' }}">Jadwal Konseling Saya</a>
-                                <a href="{{ route('pendaftaran-kegiatan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Pendaftaran Saya</a>
-                                <a href="{{ route('feedback-saya.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('feedback-saya.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Feedback Saya</a>
-                                <a href="{{ route('profil-pelapor.edit') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('profil-pelapor.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Profil &amp; mode anonim</a>
-                            @endif
-                            @if (Auth::user()->isKonselor())
-                                <a href="{{ route('log-penanganan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('log-penanganan.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Log Penanganan</a>
-                                <a href="{{ route('konselor.jadwal.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('konselor.jadwal.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Jadwal Konseling</a>
-                                <a href="{{ route('sesi-konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('sesi-konseling.*') ? 'bg-neutral-50 text-neutral-900' : '' }}">Sesi Konseling</a>
-                                <a href="{{ route('konselor.profil.edit') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Profil Saya</a>
-                            @endif
-                            <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-neutral-200/70 pt-1.5">
-                                @csrf
-                                <button type="submit" class="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-safety-rose transition-colors hover:bg-neutral-50">Keluar Akun</button>
-                            </form>
-                        </div>
-                    </div>
                 @else
                     <div class="hidden sm:flex items-center gap-2 text-xs">
                         <a href="{{ route('login') }}" class="text-neutral-700 hover:text-neutral-900 font-medium px-2 py-1">
@@ -180,10 +108,10 @@
                 <x-quick-exit />
 
                 {{-- Mobile Menu Toggle --}}
-                <button type="button" class="relative rounded-md p-2 text-neutral-600 hover:bg-neutral-100 min-[1360px]:hidden" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen.toString()" aria-label="Buka menu">
+                <button type="button" class="relative rounded-md p-2 text-neutral-600 hover:bg-neutral-100 @auth lg:hidden @else min-[1360px]:hidden @endauth" @click="{{ $varMenu }} = !{{ $varMenu }}" :aria-expanded="{{ $varMenu }}.toString()" @auth aria-controls="sidebar-navigasi" @endauth aria-label="Buka menu">
                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                        <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        <path x-show="!{{ $varMenu }}" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        <path x-show="{{ $varMenu }}" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                     @auth
                         @if (($jumlahNotifikasiBelumDibaca ?? 0) > 0)
@@ -197,7 +125,8 @@
             </div>
         </div>
 
-        {{-- Mobile Menu --}}
+        {{-- Mobile Menu (tamu) --}}
+        @guest
         <div x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="border-t border-neutral-100 bg-white min-[1360px]:hidden" x-cloak>
             <div class="space-y-1 px-4 py-3">
                 <a href="{{ url('/') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Beranda</a>
@@ -210,70 +139,13 @@
                 <a href="{{ route('pengumuman.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Pengumuman</a>
                 <a href="{{ route('faq.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Pusat bantuan</a>
 
-                @auth
-                    <a href="{{ route('dashboard') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Dashboard Saya</a>
-                    @if (Auth::user()->isPelapor())
-                        <a href="{{ route('laporan.create') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Pelaporan</a>
-                        <a href="{{ route('laporan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Laporan Saya</a>
-                        <a href="{{ route('konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Pesan Konseling</a>
-                        <a href="{{ route('konseling.jadwal-saya') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Jadwal Konseling Saya</a>
-                        <a href="{{ route('pendaftaran-kegiatan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Pendaftaran Saya</a>
-                        <a href="{{ route('feedback-saya.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Feedback Saya</a>
-                        <a href="{{ route('profil-pelapor.edit') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Profil &amp; mode anonim</a>
-                    @endif
-                    @if (Auth::user()->isKonselor())
-                        <a href="{{ route('log-penanganan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Log Penanganan</a>
-                        <a href="{{ route('konselor.jadwal.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Jadwal Konseling</a>
-                        <a href="{{ route('sesi-konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Sesi Konseling</a>
-                        <a href="{{ route('konselor.profil.edit') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">Profil Saya</a>
-                    @endif
-                    @can('kelola-notifikasi')
-                        <a href="{{ route('notifikasi.index') }}" class="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50">
-                            <span>Notifikasi</span>
-                            @if (($jumlahNotifikasiBelumDibaca ?? 0) > 0)
-                                <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-safety-rose px-1.5 py-0.5 text-[10px] font-bold text-white">{{ $jumlahNotifikasiBelumDibaca > 99 ? '99+' : $jumlahNotifikasiBelumDibaca }}</span>
-                            @endif
-                        </a>
-                    @endcan
-                @endauth
-
-                @can('admin-kasus')
-                    <div class="mt-2 border-t border-neutral-200/70 pt-2">
-                        <p class="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">Penanganan Kasus</p>
-                        <a href="{{ route('admin.status-kasus.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Status Kasus</a>
-                        <a href="{{ route('admin.penanganan-kasus.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Penugasan Kasus</a>
-                        <a href="{{ route('log-penanganan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Log Penanganan</a>
-                        <a href="{{ route('admin.kegiatan-edukasi.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Kegiatan Edukasi</a>
-                        <a href="{{ route('admin.konselor.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Data Konselor</a>
-                        <a href="{{ route('admin.users.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Akun Pengguna</a>
-                        <a href="{{ route('admin.jadwal-konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Jadwal Konseling</a>
-                        <a href="{{ route('sesi-konseling.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Sesi Konseling</a>
-                        <a href="{{ route('instansi.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Instansi Bantuan</a>
-                        <p class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">Tata Kelola Konten</p>
-                        <a href="{{ route('admin.artikel.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Artikel Edukasi</a>
-                        <a href="{{ route('admin.kategori-artikel.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Kategori Artikel</a>
-                        <a href="{{ route('admin.feedback-artikel.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Feedback Artikel</a>
-                        <a href="{{ route('admin.halaman-informasi.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Halaman Informasi</a>
-                        <a href="{{ route('admin.glosarium.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Glosarium KBG</a>
-                        <a href="{{ route('admin.pengumuman.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Pengumuman</a>
-                        <a href="{{ route('admin.faq.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">FAQ / Pusat Bantuan</a>
-                        <a href="{{ route('admin.notifikasi-sistem.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Notifikasi Sistem</a>
-                    </div>
-                @endcan
-
-                @auth
-                    <form method="POST" action="{{ route('logout') }}" class="mt-2 border-t border-neutral-200/70 pt-2">
-                        @csrf
-                        <button type="submit" class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium text-safety-rose hover:bg-neutral-50">Keluar</button>
-                    </form>
-                @else
-                    <div class="flex flex-col gap-2 border-t border-neutral-200/70 pt-3">
-                        <a href="{{ route('login') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Masuk</a>
-                        <a href="{{ route('register') }}" class="block rounded-lg px-3 py-2 text-sm font-medium bg-neutral-900 text-white hover:bg-neutral-800 text-center">Daftar</a>
-                    </div>
-                @endauth
+                <div class="flex flex-col gap-2 border-t border-neutral-200/70 pt-3">
+                    <a href="{{ route('login') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Masuk</a>
+                    <a href="{{ route('register') }}" class="block rounded-lg px-3 py-2 text-sm font-medium bg-neutral-900 text-white hover:bg-neutral-800 text-center">Daftar</a>
+                </div>
             </div>
         </div>
+        @endguest
     </header>
 
     {{-- Main Content Slot --}}
@@ -313,6 +185,8 @@
             </nav>
         </div>
     </footer>
+    </div>
+    </div>
 
 </body>
 </html>

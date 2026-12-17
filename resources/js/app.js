@@ -51,6 +51,43 @@ Alpine.data('quickExit', (logoutUrl = '/logout', redirectTo = 'https://www.googl
     },
 }));
 
+/**
+ * Sidebar navigasi (PKBC-66).
+ * - sidebarOpen: laci di layar kecil (< 1024 px), dibuka tombol "Buka menu" di header.
+ * - ciut: mode ikon di layar lebar; pilihan disimpan di peramban supaya tetap sama antarhalaman.
+ */
+Alpine.data('navSidebar', () => ({
+    sidebarOpen: false,
+    ciut: false,
+    layarLebar: true,
+
+    init() {
+        const media = window.matchMedia('(min-width: 1024px)');
+        this.layarLebar = media.matches;
+        media.addEventListener?.('change', (e) => {
+            this.layarLebar = e.matches;
+            if (e.matches) {
+                this.sidebarOpen = false;
+            }
+        });
+
+        try {
+            this.ciut = localStorage.getItem('ruangaman.sidebar.ciut') === '1';
+        } catch (e) {
+            this.ciut = false;
+        }
+    },
+
+    alihCiut() {
+        this.ciut = !this.ciut;
+        try {
+            localStorage.setItem('ruangaman.sidebar.ciut', this.ciut ? '1' : '0');
+        } catch (e) {
+            // abaikan: storage bisa diblokir peramban
+        }
+    },
+}));
+
 /** Salin teks ke clipboard dengan umpan balik singkat (dipakai kode laporan). */
 Alpine.data('copyText', (text) => ({
     copied: false,
