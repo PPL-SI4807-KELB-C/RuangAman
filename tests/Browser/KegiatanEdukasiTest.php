@@ -131,4 +131,45 @@ class KegiatanEdukasiTest extends DuskTestCase
             'status_pendaftaran' => PendaftaranKegiatan::STATUS_AKTIF,
         ]);
     }
+
+    public function test_uat_041_pendaftaran_saya_dan_pembatalan(): void
+    {
+        $pelapor = User::where('email', 'pelapor@ruangaman.test')->firstOrFail();
+
+        $kegiatan = KegiatanEdukasi::query()->create([
+            'judul' => 'Lokakarya Ruang Aman UAT-041',
+            'deskripsi' => 'Kegiatan untuk pengujian pembatalan pendaftaran.',
+            'narasumber' => 'Bagas Prasetya, S.Psi.',
+            'tanggal_mulai' => now()->addDays(6)->toDateString(),
+            'waktu_mulai' => '13:00:00',
+            'waktu_selesai' => '15:00:00',
+            'metode' => KegiatanEdukasi::METODE_OFFLINE,
+            'lokasi_atau_tautan' => 'Aula RuangAman Bandung',
+            'kuota' => 25,
+            'status' => KegiatanEdukasi::STATUS_TAYANG,
+        ]);
+
+        $pendaftaran = PendaftaranKegiatan::query()->create([
+            'kegiatan_id' => $kegiatan->kegiatan_id,
+            'user_id' => $pelapor->user_id,
+            'status_pendaftaran' => PendaftaranKegiatan::STATUS_AKTIF,
+        ]);
+
+        $this->browse(function (Browser $browser) use ($pelapor) {
+            // 1-2. Buka /pendaftaran-saya lalu batalkan pendaftaran
+            $browser->loginAs($pelapor)
+                ->visit('/pendaftaran-saya')
+                ->waitForText('Lokakarya Ruang Aman UAT-041')
+                ->press('Batalkan')
+                ->waitForText('Ya, Batalkan')
+                ->press('Ya, Batalkan')
+                ->waitForText('berhasil dibatalkan.')
+                ->screenshot('uat041_pbi05_batal_pendaftaran');
+        });
+
+        $this->assertDatabaseHas('pendaftaran_kegiatan', [
+            'pendaftaran_id' => $pendaftaran->pendaftaran_id,
+            'status_pendaftaran' => PendaftaranKegiatan::STATUS_DIBATALKAN,
+        ]);
+    }
 }
