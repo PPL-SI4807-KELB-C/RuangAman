@@ -173,14 +173,19 @@ class NotifikasiSistemController extends Controller
             'targetOptions' => NotifikasiSistem::TARGET_OPTIONS,
             'waktuKirimOptions' => NotifikasiSistemRequest::WAKTU_KIRIM_OPTIONS,
             'roleOptions' => Role::query()->orderBy('nama_role')->pluck('nama_role', 'role_id')->all(),
+            // Daftar pengguna aktif untuk kotak pencarian penerima di form.
             'userOptions' => User::query()
                 ->with('role:role_id,nama_role')
                 ->where('status', 'aktif')
                 ->orderBy('nama_tampilan')
-                ->get(['user_id', 'nama_tampilan', 'role_id'])
-                ->mapWithKeys(fn (User $user) => [
-                    $user->user_id => $user->nama_tampilan.' — '.($user->role?->nama_role ?? 'Tanpa role'),
+                ->get(['user_id', 'nama_tampilan', 'email', 'role_id'])
+                ->map(fn (User $user) => [
+                    'id' => (int) $user->user_id,
+                    'nama' => (string) $user->nama_tampilan,
+                    'email' => (string) $user->email,
+                    'role' => $user->role?->nama_role ?? 'Tanpa role',
                 ])
+                ->values()
                 ->all(),
         ];
     }
