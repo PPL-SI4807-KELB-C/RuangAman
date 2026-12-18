@@ -182,4 +182,35 @@ class PenangananKasusTest extends DuskTestCase
             'petugas_id' => $bagasUser->user_id,
         ]);
     }
+
+    public function test_uat_026_admin_mencatat_log_penanganan_manual(): void
+    {
+        $admin = User::where('email', 'admin@ruangaman.test')->firstOrFail();
+        $konselor = User::where('email', 'konselor@ruangaman.test')->firstOrFail();
+        $laporan = $this->buatLaporanUji('RA-2026-UAT026', 'Proses');
+
+        $penanganan = PenangananKasus::query()->create([
+            'laporan_id' => $laporan->laporan_id,
+            'petugas_id' => $konselor->user_id,
+            'tanggal_mulai' => now()->toDateString(),
+        ]);
+
+        $this->browse(function (Browser $browser) use ($admin, $penanganan) {
+            // 1-4. Buka /log-penanganan/create, pilih laporan, isi catatan, simpan
+            $browser->loginAs($admin)
+                ->visit('/log-penanganan/create')
+                ->waitForText('Tambah Catatan Aktivitas Manual')
+                ->select('penanganan_id', (string) $penanganan->penanganan_id)
+                ->type('aktivitas', 'Konseling awal via telepon')
+                ->press('Simpan Catatan Manual')
+                ->waitForText('Catatan manual penanganan kasus berhasil ditambahkan.')
+                ->assertSee('Konseling awal via telepon')
+                ->screenshot('uat026_pbi06_tambah_log');
+        });
+
+        $this->assertDatabaseHas('log_penanganan', [
+            'penanganan_id' => $penanganan->penanganan_id,
+            'aktivitas' => 'Konseling awal via telepon',
+        ]);
+    }
 }
