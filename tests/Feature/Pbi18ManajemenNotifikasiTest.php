@@ -229,6 +229,38 @@ class Pbi18ManajemenNotifikasiTest extends TestCase
             ->assertOk()->assertSee('Buat Notifikasi Sistem');
     }
 
+    public function test_form_menyediakan_pencarian_pengguna_aktif_saja(): void
+    {
+        $nonaktif = User::factory()->create([
+            'role_id' => $this->pelapor->role_id,
+            'nama_tampilan' => 'Akun Nonaktif Uji',
+            'status' => 'nonaktif',
+        ]);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.create'))->assertOk();
+
+        $response->assertSee('id="cari_pengguna"', false)
+            ->assertSee('Cari nama, email, atau role...')
+            ->assertSee('name="target_user_id"', false)
+            ->assertSee('Konselor Demo')
+            ->assertSee($this->konselor->email)
+            ->assertDontSee('Akun Nonaktif Uji')
+            ->assertDontSee($nonaktif->email);
+    }
+
+    public function test_form_ubah_menampilkan_pengguna_yang_sudah_dipilih(): void
+    {
+        $kiriman = $this->buatTerjadwal([
+            'target' => NotifikasiSistem::TARGET_USER,
+            'target_user_id' => $this->konselor->user_id,
+        ]);
+
+        $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.edit', $kiriman))
+            ->assertOk()
+            ->assertSee('id="cari_pengguna"', false)
+            ->assertSee((string) $this->konselor->user_id);
+    }
+
     public function test_admin_mengirim_notifikasi_ke_satu_pengguna(): void
     {
         $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
