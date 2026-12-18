@@ -147,4 +147,39 @@ class PenangananKasusTest extends DuskTestCase
             'petugas_id' => $mayaUser->user_id,
         ]);
     }
+
+    public function test_uat_025_ubah_penugasan_konselor(): void
+    {
+        $admin = User::where('email', 'admin@ruangaman.test')->firstOrFail();
+        $mayaUser = User::where('email', 'konselor.maya@ruangaman.test')->firstOrFail();
+        $bagasUser = User::where('email', 'konselor.bagas@ruangaman.test')->firstOrFail();
+        $laporan = $this->buatLaporanUji('RA-2026-UAT025', 'Proses');
+
+        $penanganan = PenangananKasus::query()->create([
+            'laporan_id' => $laporan->laporan_id,
+            'petugas_id' => $mayaUser->user_id,
+            'tanggal_mulai' => now()->toDateString(),
+            'catatan' => 'Penugasan awal ke Maya.',
+        ]);
+
+        $this->browse(function (Browser $browser) use ($admin, $bagasUser, $penanganan) {
+            // 1-3. Buka penugasan, ganti konselor ke Bagas, simpan
+            $browser->loginAs($admin)
+                ->visit("/admin/penanganan-kasus/{$penanganan->penanganan_id}")
+                ->waitForText('Informasi Penugasan')
+                ->clickLink('Ubah Penugasan')
+                ->waitForLocation("/admin/penanganan-kasus/{$penanganan->penanganan_id}/edit")
+                ->select('petugas_id', (string) $bagasUser->user_id)
+                ->press('Perbarui Penugasan')
+                ->waitForLocation("/admin/penanganan-kasus/{$penanganan->penanganan_id}")
+                ->waitForText('Penugasan kasus berhasil diperbarui.')
+                ->assertSee('Bagas Prasetya')
+                ->screenshot('uat025_pbi04_ubah_penugasan');
+        });
+
+        $this->assertDatabaseHas('penanganan_kasus', [
+            'penanganan_id' => $penanganan->penanganan_id,
+            'petugas_id' => $bagasUser->user_id,
+        ]);
+    }
 }
