@@ -172,7 +172,9 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('instansi/{instansi}')->name(
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->group(function () {
+    // Tidak ada halaman detail status kasus; show dikeluarkan agar GET URL-nya tidak lagi HTTP 500 (DEF-013 / UAT-023)
     Route::resource('status-kasus', StatusKasusController::class)
+        ->except(['show'])
         ->parameters(['status-kasus' => 'statusKasus']);
 
     Route::resource('penanganan-kasus', PenangananKasusController::class)
