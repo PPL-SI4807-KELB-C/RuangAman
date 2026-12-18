@@ -114,4 +114,37 @@ class PenangananKasusTest extends DuskTestCase
                 ->assertDontSee('does not exist');
         });
     }
+
+    public function test_uat_024_tugaskan_laporan_ke_konselor(): void
+    {
+        $admin = User::where('email', 'admin@ruangaman.test')->firstOrFail();
+        $mayaUser = User::where('email', 'konselor.maya@ruangaman.test')->firstOrFail();
+        $laporan = $this->buatLaporanUji('RA-2026-UAT024', 'Pending');
+
+        $this->browse(function (Browser $browser) use ($admin, $mayaUser, $laporan) {
+            // 1-3. Buka /admin/penanganan-kasus/create, pilih laporan dan konselor Maya, simpan
+            $browser->loginAs($admin)
+                ->visit('/admin/penanganan-kasus/create')
+                ->waitForText('Penugasan Kasus Baru')
+                ->select('laporan_id', (string) $laporan->laporan_id)
+                ->select('petugas_id', (string) $mayaUser->user_id)
+                ->press('Simpan Penugasan')
+                ->waitForText('Penugasan kasus berhasil dibuat.')
+                ->assertSee($laporan->kode_laporan)
+                ->assertSee('Maya Larasati')
+                ->screenshot('uat024_pbi04_tugaskan_konselor');
+
+            // Verifikasi laporan tampil di daftar Konselor
+            $browser->loginAs($mayaUser)
+                ->visit('/dashboard')
+                ->waitForText('Dashboard Konselor')
+                ->assertSee($laporan->kode_laporan)
+                ->screenshot('uat024_pbi04_daftar_konselor');
+        });
+
+        $this->assertDatabaseHas('penanganan_kasus', [
+            'laporan_id' => $laporan->laporan_id,
+            'petugas_id' => $mayaUser->user_id,
+        ]);
+    }
 }
