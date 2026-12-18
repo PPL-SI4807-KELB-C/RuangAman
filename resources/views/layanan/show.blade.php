@@ -5,6 +5,18 @@
 @section('content')
 <div class="mx-auto max-w-3xl px-4 sm:px-6 py-10 space-y-8">
 
+    {{-- Payload disiapkan di blok PHP di luar komponen: tanda kutip ganda di dalam atribut komponen merusak parser Blade (DEF-011/DEF-012) --}}
+    @php
+        $konfirmasiHapusLayanan = Js::from([
+            'title'          => 'Hapus Layanan',
+            'message'        => 'Hapus layanan "' . $layanan->nama_layanan . '" secara permanen?',
+            'action'         => route('instansi.layanan.destroy', [$instansi, $layanan]),
+            'method'         => 'DELETE',
+            'confirmText'    => 'Ya, Hapus',
+            'confirmVariant' => 'danger',
+        ]);
+    @endphp
+
     <x-page-header
         :title="$layanan->nama_layanan"
         eyebrow="Detail layanan bantuan"
@@ -13,17 +25,7 @@
     >
         <x-slot:actions>
             <x-button :href="route('instansi.layanan.edit', [$instansi, $layanan])" variant="primary">Ubah Layanan</x-button>
-            <x-button
-                variant="outline-danger"
-                @click="$dispatch('open-confirm-modal', {{ Js::from([
-                    'title'          => 'Hapus Layanan',
-                    'message'        => 'Hapus layanan "' . $layanan->nama_layanan . '" secara permanen?',
-                    'action'         => route('instansi.layanan.destroy', [$instansi, $layanan]),
-                    'method'         => 'DELETE',
-                    'confirmText'    => 'Ya, Hapus',
-                    'confirmVariant' => 'danger',
-                ]) }})"
-            >
+            <x-button variant="outline-danger" @click="$dispatch('open-confirm-modal', {{ $konfirmasiHapusLayanan }})">
                 Hapus
             </x-button>
         </x-slot:actions>
