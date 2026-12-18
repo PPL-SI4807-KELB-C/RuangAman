@@ -172,4 +172,46 @@ class KegiatanEdukasiTest extends DuskTestCase
             'status_pendaftaran' => PendaftaranKegiatan::STATUS_DIBATALKAN,
         ]);
     }
+
+    public function test_uat_042_admin_verifikasi_kehadiran_peserta(): void
+    {
+        $admin = User::where('email', 'admin@ruangaman.test')->firstOrFail();
+        $pelapor = User::where('email', 'pelapor@ruangaman.test')->firstOrFail();
+
+        $kegiatan = KegiatanEdukasi::query()->create([
+            'judul' => 'Diskusi Edukasi Hari Ini UAT-042',
+            'deskripsi' => 'Kegiatan dengan waktu mulai hari ini yang sudah berlangsung.',
+            'narasumber' => 'Rina Kusuma, M.Psi.',
+            'tanggal_mulai' => now()->toDateString(),
+            'waktu_mulai' => '00:05:00',
+            'waktu_selesai' => '23:55:00',
+            'metode' => KegiatanEdukasi::METODE_ONLINE,
+            'lokasi_atau_tautan' => 'https://meet.ruangaman.test/uat-042',
+            'kuota' => 40,
+            'status' => KegiatanEdukasi::STATUS_TAYANG,
+        ]);
+
+        $pendaftaran = PendaftaranKegiatan::query()->create([
+            'kegiatan_id' => $kegiatan->kegiatan_id,
+            'user_id' => $pelapor->user_id,
+            'status_pendaftaran' => PendaftaranKegiatan::STATUS_AKTIF,
+        ]);
+
+        $this->browse(function (Browser $browser) use ($admin, $kegiatan) {
+            // 1-2. Buka detail kegiatan di Admin, tandai peserta hadir
+            $browser->loginAs($admin)
+                ->visit("/admin/kegiatan-edukasi/{$kegiatan->kegiatan_id}")
+                ->waitForText('Verifikasi kehadiran dibuka')
+                ->press('Tandai Hadir')
+                ->waitForText('Ya, Tandai Hadir')
+                ->press('Ya, Tandai Hadir')
+                ->waitForText('Hadir')
+                ->screenshot('uat042_pbi05_verifikasi_hadir');
+        });
+
+        $this->assertDatabaseHas('pendaftaran_kegiatan', [
+            'pendaftaran_id' => $pendaftaran->pendaftaran_id,
+            'status_pendaftaran' => PendaftaranKegiatan::STATUS_HADIR,
+        ]);
+    }
 }
