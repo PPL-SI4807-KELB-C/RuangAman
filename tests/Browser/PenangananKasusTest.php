@@ -256,4 +256,50 @@ class PenangananKasusTest extends DuskTestCase
             'aktivitas' => 'Catatan diperbarui melalui pengujian UAT',
         ]);
     }
+
+    public function test_uat_028_konselor_melihat_log_kasus_yang_ditangani(): void
+    {
+        $konselor = User::where('email', 'konselor@ruangaman.test')->firstOrFail();
+        $bagas = User::where('email', 'konselor.bagas@ruangaman.test')->firstOrFail();
+
+        $laporanSendiri = $this->buatLaporanUji('RA-2026-UAT028A', 'Proses');
+        $penangananSendiri = PenangananKasus::query()->create([
+            'laporan_id' => $laporanSendiri->laporan_id,
+            'petugas_id' => $konselor->user_id,
+            'tanggal_mulai' => now()->toDateString(),
+        ]);
+        LogPenanganan::query()->create([
+            'penanganan_id' => $penangananSendiri->penanganan_id,
+            'laporan_id' => $laporanSendiri->laporan_id,
+            'user_id' => $konselor->user_id,
+            'jenis_log' => LogPenanganan::JENIS_MANUAL,
+            'aktivitas' => 'Log khusus kasus milik Konselor Demo',
+            'waktu' => now()->subMinutes(30),
+        ]);
+
+        $laporanLain = $this->buatLaporanUji('RA-2026-UAT028B', 'Proses');
+        $penangananLain = PenangananKasus::query()->create([
+            'laporan_id' => $laporanLain->laporan_id,
+            'petugas_id' => $bagas->user_id,
+            'tanggal_mulai' => now()->toDateString(),
+        ]);
+        LogPenanganan::query()->create([
+            'penanganan_id' => $penangananLain->penanganan_id,
+            'laporan_id' => $laporanLain->laporan_id,
+            'user_id' => $bagas->user_id,
+            'jenis_log' => LogPenanganan::JENIS_MANUAL,
+            'aktivitas' => 'Log rahasia kasus milik Konselor Bagas',
+            'waktu' => now()->subMinutes(15),
+        ]);
+
+        $this->browse(function (Browser $browser) use ($konselor) {
+            // 1-2. Login Konselor, buka /log-penanganan
+            $browser->loginAs($konselor)
+                ->visit('/log-penanganan')
+                ->waitForText('Riwayat & Log Penanganan Kasus')
+                ->assertSee('Log khusus kasus milik Konselor Demo')
+                ->assertDontSee('Log rahasia kasus milik Konselor Bagas')
+                ->screenshot('uat028_pbi06_log_konselor');
+        });
+    }
 }
