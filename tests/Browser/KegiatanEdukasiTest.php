@@ -93,4 +93,42 @@ class KegiatanEdukasiTest extends DuskTestCase
             'judul' => 'Mengenali KBGO di Ruang Digital',
         ]);
     }
+
+    public function test_uat_040_pelapor_mendaftar_kegiatan(): void
+    {
+        $pelapor = User::where('email', 'pelapor@ruangaman.test')->firstOrFail();
+
+        $kegiatan = KegiatanEdukasi::query()->create([
+            'judul' => 'Webinar Pemulihan Penyintas UAT-040',
+            'deskripsi' => 'Kegiatan terbuka untuk pendaftaran peserta mandiri.',
+            'narasumber' => 'Dr. Maya Larasati, M.Psi.',
+            'tanggal_mulai' => now()->addDays(4)->toDateString(),
+            'waktu_mulai' => '09:00:00',
+            'waktu_selesai' => '11:00:00',
+            'metode' => KegiatanEdukasi::METODE_ONLINE,
+            'lokasi_atau_tautan' => 'https://meet.ruangaman.test/uat-040',
+            'kuota' => 30,
+            'status' => KegiatanEdukasi::STATUS_TAYANG,
+        ]);
+
+        $this->browse(function (Browser $browser) use ($pelapor, $kegiatan) {
+            // 1-3. Buka /edukasi, buka detail kegiatan, klik Daftar
+            $browser->loginAs($pelapor)
+                ->visit('/edukasi')
+                ->waitForText('Webinar Pemulihan Penyintas UAT-040')
+                ->visit("/edukasi/{$kegiatan->kegiatan_id}")
+                ->waitForText('Daftar sekarang')
+                ->press('Daftar sekarang')
+                ->waitForText('Ya, Daftar Sekarang')
+                ->press('Ya, Daftar Sekarang')
+                ->waitForText('Anda berhasil mendaftar pada kegiatan')
+                ->screenshot('uat040_pbi05_daftar_kegiatan');
+        });
+
+        $this->assertDatabaseHas('pendaftaran_kegiatan', [
+            'kegiatan_id' => $kegiatan->kegiatan_id,
+            'user_id' => $pelapor->user_id,
+            'status_pendaftaran' => PendaftaranKegiatan::STATUS_AKTIF,
+        ]);
+    }
 }
