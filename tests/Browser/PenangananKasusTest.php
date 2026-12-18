@@ -97,4 +97,21 @@ class PenangananKasusTest extends DuskTestCase
 
         $this->assertDatabaseMissing('status_kasus', ['nama_status' => 'Dirujuk']);
     }
+
+    public function test_uat_023_detail_status_kasus(): void
+    {
+        $admin = User::where('email', 'admin@ruangaman.test')->firstOrFail();
+        $status = StatusKasus::orderBy('status_id')->firstOrFail();
+
+        $this->browse(function (Browser $browser) use ($admin, $status) {
+            $browser->loginAs($admin)
+                ->visit("/admin/status-kasus/{$status->status_id}")
+                ->screenshot('uat023_pbi04_detail_status')
+                ->assertDontSee('Fatal error')
+                ->assertDontSee('Server Error')
+                ->assertDontSee('Internal Server Error')
+                ->assertDontSee('BadMethodCallException')
+                ->assertDontSee('does not exist');
+        });
+    }
 }
