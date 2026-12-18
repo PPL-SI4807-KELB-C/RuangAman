@@ -213,4 +213,47 @@ class PenangananKasusTest extends DuskTestCase
             'aktivitas' => 'Konseling awal via telepon',
         ]);
     }
+
+    public function test_uat_027_admin_mengubah_log_penanganan(): void
+    {
+        $admin = User::where('email', 'admin@ruangaman.test')->firstOrFail();
+        $konselor = User::where('email', 'konselor@ruangaman.test')->firstOrFail();
+        $laporan = $this->buatLaporanUji('RA-2026-UAT027', 'Proses');
+
+        $penanganan = PenangananKasus::query()->create([
+            'laporan_id' => $laporan->laporan_id,
+            'petugas_id' => $konselor->user_id,
+            'tanggal_mulai' => now()->toDateString(),
+        ]);
+
+        $log = LogPenanganan::query()->create([
+            'penanganan_id' => $penanganan->penanganan_id,
+            'laporan_id' => $laporan->laporan_id,
+            'user_id' => $admin->user_id,
+            'jenis_log' => LogPenanganan::JENIS_MANUAL,
+            'aktivitas' => 'Catatan awal sebelum diubah',
+            'waktu' => now()->subHour(),
+        ]);
+
+        $this->browse(function (Browser $browser) use ($admin, $log) {
+            // 1-3. Buka log, klik Ubah Catatan, simpan perubahan
+            $browser->loginAs($admin)
+                ->visit("/log-penanganan/{$log->log_id}")
+                ->waitForText('Catatan awal sebelum diubah')
+                ->clickLink('Ubah Catatan')
+                ->waitForLocation("/log-penanganan/{$log->log_id}/edit")
+                ->clear('aktivitas')
+                ->type('aktivitas', 'Catatan diperbarui melalui pengujian UAT')
+                ->press('Simpan Perubahan')
+                ->waitForLocation("/log-penanganan/{$log->log_id}")
+                ->waitForText('Catatan manual penanganan kasus berhasil diperbarui.')
+                ->assertSee('Catatan diperbarui melalui pengujian UAT')
+                ->screenshot('uat027_pbi06_ubah_log');
+        });
+
+        $this->assertDatabaseHas('log_penanganan', [
+            'log_id' => $log->log_id,
+            'aktivitas' => 'Catatan diperbarui melalui pengujian UAT',
+        ]);
+    }
 }
