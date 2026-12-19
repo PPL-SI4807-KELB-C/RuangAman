@@ -30,7 +30,7 @@
         <legend class="block text-xs font-semibold text-neutral-800">
             Target Penerima <span class="text-safety-rose" aria-hidden="true">*</span>
         </legend>
-        <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             @foreach ($targetOptions as $nilai => $label)
                 <label class="flex cursor-pointer items-center gap-3 rounded-lg border bg-white p-3.5 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-50 has-[:checked]:border-neutral-900 has-[:checked]:bg-surface has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neutral-900 {{ $errors->has('target') ? 'border-safety-rose' : 'border-neutral-300/70' }}">
                     <input type="radio" name="target" value="{{ $nilai }}" x-model="target" class="h-4 w-4 shrink-0 border-line-strong text-neutral-900 focus:ring-0 focus:ring-offset-0" required>
@@ -157,6 +157,29 @@
                 Ketik untuk mencari; maksimal 10 hasil teratas ditampilkan. Hanya akun aktif yang dapat menerima notifikasi.
             </p>
         @endif
+    </div>
+
+    <div x-show="target === 'kegiatan'" x-cloak class="space-y-5">
+        <x-select
+            name="target_kegiatan_id"
+            label="Kegiatan"
+            :options="$kegiatanOptions"
+            :value="$notifikasiSistem->target_kegiatan_id"
+            placeholder="Pilih seminar/webinar"
+            helper="Hanya peserta kegiatan ini yang menerima notifikasi. Pendaftaran yang dibatalkan tidak ikut."
+            :error="$errors->first('target_kegiatan_id')"
+            x-bind:required="target === 'kegiatan'"
+        />
+
+        <x-select
+            name="target_status_peserta"
+            label="Kelompok Peserta"
+            :options="$pesertaOptions"
+            :value="$notifikasiSistem->target_status_peserta ?? 'terdaftar'"
+            helper="Contoh: kirim sertifikat ke yang hadir, atau tautan rekaman ke yang tidak hadir. Kehadiran diverifikasi Admin Kasus di menu Kegiatan."
+            :error="$errors->first('target_status_peserta')"
+            x-bind:required="target === 'kegiatan'"
+        />
     </div>
 
     <div x-show="target === 'role'" x-cloak>

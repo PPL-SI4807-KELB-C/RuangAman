@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Notifikasi;
 use App\Models\NotifikasiSistem;
+use App\Models\PendaftaranKegiatan;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +129,10 @@ class NotifikasiService
         return match ($kiriman->target) {
             NotifikasiSistem::TARGET_USER => $query->where('user_id', $kiriman->target_user_id),
             NotifikasiSistem::TARGET_ROLE => $query->where('role_id', $kiriman->target_role_id),
+            NotifikasiSistem::TARGET_KEGIATAN => $query->whereIn('user_id', PendaftaranKegiatan::query()
+                ->select('user_id')
+                ->where('kegiatan_id', $kiriman->target_kegiatan_id)
+                ->whereIn('status_pendaftaran', NotifikasiSistem::STATUS_PENDAFTARAN_PESERTA[$kiriman->target_status_peserta] ?? [])),
             NotifikasiSistem::TARGET_SEMUA => $query,
             default => $query->whereRaw('1 = 0'),
         };
