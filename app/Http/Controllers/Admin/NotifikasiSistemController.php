@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\NotifikasiSistemRequest;
 use App\Http\Requests\StoreNotifikasiSistemRequest;
 use App\Http\Requests\UpdateNotifikasiSistemRequest;
+use App\Models\KegiatanEdukasi;
 use App\Models\NotifikasiSistem;
 use App\Models\Role;
 use App\Models\User;
@@ -33,7 +34,7 @@ class NotifikasiSistemController extends Controller
         $status = trim((string) $request->input('status', ''));
 
         $notifikasiList = NotifikasiSistem::query()
-            ->with(['pembuat:user_id,nama_tampilan', 'targetUser:user_id,nama_tampilan', 'targetRole:role_id,nama_role'])
+            ->with(['pembuat:user_id,nama_tampilan', 'targetUser:user_id,nama_tampilan', 'targetRole:role_id,nama_role', 'targetKegiatan:kegiatan_id,judul'])
             ->withCount(['notifikasi as jumlah_dibaca' => fn ($q) => $q->whereNotNull('read_at')])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($sub) use ($search) {
@@ -80,7 +81,7 @@ class NotifikasiSistemController extends Controller
     {
         $this->authorize('view', $notifikasiSistem);
 
-        $notifikasiSistem->load(['pembuat:user_id,nama_tampilan', 'targetUser:user_id,nama_tampilan', 'targetRole:role_id,nama_role']);
+        $notifikasiSistem->load(['pembuat:user_id,nama_tampilan', 'targetUser:user_id,nama_tampilan', 'targetRole:role_id,nama_role', 'targetKegiatan:kegiatan_id,judul']);
 
         return view('admin.notifikasi-sistem.show', [
             'title' => 'Detail Notifikasi Sistem - RuangAman',
@@ -172,6 +173,8 @@ class NotifikasiSistemController extends Controller
             'notifikasiSistem' => $notifikasiSistem,
             'targetOptions' => NotifikasiSistem::TARGET_OPTIONS,
             'waktuKirimOptions' => NotifikasiSistemRequest::WAKTU_KIRIM_OPTIONS,
+            'pesertaOptions' => NotifikasiSistem::PESERTA_OPTIONS,
+            'kegiatanOptions' => $this->opsiKegiatan(),
             'roleOptions' => Role::query()->orderBy('nama_role')->pluck('nama_role', 'role_id')->all(),
             // Daftar pengguna aktif untuk kotak pencarian penerima di form.
             'userOptions' => User::query()
@@ -188,5 +191,32 @@ class NotifikasiSistemController extends Controller
                 ->values()
                 ->all(),
         ];
+    }
+
+    /**
+     * Kegiatan edukasi (selain draft) beserta jumlah peserta terdaftar, terbaru dulu.
+     *
+     * @return array<int, string>
+     */
+    private function opsiKegiatan(): array
+    {
+        return KegiatanEdukasi::query()
+            ->where('status', '!=', KegiatanEdukasi::STATUS_DRAFT)
+            ->withCount(['pendaftaranKegiatan as jumlah_peserta' => fn ($q) => $q->whereIn(
+                'status_pendaftaran',
+                NotifikasiSistem::STATUS_PENDAFTARAN_PESERTA[NotifikasiSistem::PESERTA_TERDAFTAR]
+            )])
+            ->orderByDesc('tanggal_mulai')
+            ->get(['kegiatan_id', 'judul', 'tanggal_mulai', 'status'])
+            ->mapWithKeys(fn (KegiatanEdukasi $kegiatan) => [
+                $kegiatan->kegiatan_id => sprintf(
+                    '%s — %s (%s, %d peserta)',
+                    $kegiatan->judul,
+                    $kegiatan->tanggal_mulai?->translatedFormat('d M Y') ?? '-',
+                    $kegiatan->statusLabel(),
+                    $kegiatan->jumlah_peserta,
+                ),
+            ])
+            ->all();
     }
 }
