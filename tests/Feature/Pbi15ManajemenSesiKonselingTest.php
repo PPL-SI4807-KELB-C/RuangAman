@@ -277,6 +277,40 @@ class Pbi15ManajemenSesiKonselingTest extends TestCase
     }
 
     #[Test]
+    public function sesi_bisa_dicatat_untuk_jadwal_hari_ini_yang_tersimpan_dengan_jam(): void
+    {
+        // Regresi Dusk UAT-037: kolom tanggal di SQLite tersimpan "Y-m-d 00:00:00", dulu dibandingkan
+        // sebagai teks dengan "Y-m-d" sehingga jadwal hari ini dianggap masih di masa depan.
+        $laporan = $this->buatLaporanDanPenugasan($this->konselorUser, 'RA-2026-HARIINI');
+        $jadwal = $this->buatJadwal($this->konselorAktif, $this->pelaporUser, 'dipesan', now()->toDateString().' 00:00:00');
+
+        $this->actingAs($this->konselorUser)->post(route('sesi-konseling.store'), [
+            'laporan_id' => $laporan->laporan_id,
+            'jadwal_id' => $jadwal,
+            'catatan' => 'Sesi pada hari yang sama dengan jadwal.',
+            'hasil' => 'Rekomendasi tindak lanjut.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('sesi_konseling', ['jadwal_id' => $jadwal, 'laporan_id' => $laporan->laporan_id]);
+    }
+
+    #[Test]
+    public function sesi_tetap_ditolak_untuk_jadwal_besok(): void
+    {
+        $laporan = $this->buatLaporanDanPenugasan($this->konselorUser, 'RA-2026-BESOK');
+        $jadwal = $this->buatJadwal($this->konselorAktif, $this->pelaporUser, 'dipesan', now()->addDay()->toDateString().' 00:00:00');
+
+        $this->actingAs($this->konselorUser)->post(route('sesi-konseling.store'), [
+            'laporan_id' => $laporan->laporan_id,
+            'jadwal_id' => $jadwal,
+            'catatan' => 'Belum waktunya.',
+            'hasil' => 'Belum waktunya.',
+        ])->assertSessionHasErrors('jadwal_id');
+
+        $this->assertDatabaseMissing('sesi_konseling', ['jadwal_id' => $jadwal]);
+    }
+
+    #[Test]
     public function soft_deleted_sesi_allows_recording_new_sesi_for_same_jadwal(): void
     {
         $laporan = $this->buatLaporanDanPenugasan($this->konselorUser, 'RA-2026-RE01');

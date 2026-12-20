@@ -38,7 +38,7 @@ class SesiKonselingService
                     throw new DomainException('Sesi konseling hanya dapat dicatat untuk jadwal yang sudah dipesan.');
                 }
 
-                if ((string) $jadwal->tanggal > now()->toDateString()) {
+                if (\Illuminate\Support\Carbon::parse($jadwal->tanggal)->toDateString() > now()->toDateString()) {
                     throw new DomainException('Sesi konseling hanya dapat dicatat untuk jadwal yang tanggalnya hari ini atau sudah lewat.');
                 }
 
