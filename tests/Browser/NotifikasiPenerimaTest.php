@@ -61,10 +61,11 @@ class NotifikasiPenerimaTest extends DuskTestCase
         $this->browse(function (Browser $browser) use ($tujuan, $judul) {
             $browser->loginAs($this->admin())
                 ->visit('/admin/notifikasi-sistem/create')
-                ->waitForText('Pengguna Penerima', 5)
+                ->waitForText('Judul Notifikasi', 5)
                 ->type('judul', $judul)
                 ->type('pesan', 'Pesan uji UAT-064 untuk satu pengguna yang dicari.');
             $this->pilihRadio($browser, 'target', 'user');
+            $browser->waitForText('Pengguna Penerima');
 
             // 1. Cari berdasarkan nama
             $browser->type('#cari_pengguna', 'sekar')
@@ -146,11 +147,12 @@ class NotifikasiPenerimaTest extends DuskTestCase
             foreach ([[$judulSertifikat, 'hadir', 'uat065_kirim_ke_yang_hadir'], [$judulRekaman, 'terdaftar', 'uat065_kirim_ke_semua_peserta']] as [$judul, $kelompok, $shot]) {
                 $browser->loginAs($this->admin())
                     ->visit('/admin/notifikasi-sistem/create')
-                    ->waitForText('Kelompok Peserta', 5)
+                    ->waitForText('Judul Notifikasi', 5)
                     ->type('judul', $judul)
                     ->type('pesan', 'Pesan uji UAT-065 untuk peserta kegiatan.');
                 $this->pilihRadio($browser, 'target', 'kegiatan');
-                $browser->select('target_kegiatan_id', (string) $kegiatan->kegiatan_id)
+                $browser->waitForText('Kelompok Peserta')
+                    ->select('target_kegiatan_id', (string) $kegiatan->kegiatan_id)
                     ->select('target_status_peserta', $kelompok);
                 $this->pilihRadio($browser, 'waktu_kirim', 'sekarang');
                 $browser->screenshot($shot.'_form')
