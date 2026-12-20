@@ -21,11 +21,11 @@
                 </p>
             </div>
 
-            <div class="lg:col-span-4 lg:pt-9 space-y-4">
-                <x-button href="{{ route('admin.penanganan-kasus.index') }}" variant="primary" size="md" class="w-full">
+            <div class="lg:col-span-4 lg:pt-9 flex flex-col items-stretch gap-4 sm:items-start lg:items-end">
+                <x-button href="{{ route('admin.penanganan-kasus.index') }}" variant="primary" size="lg" class="w-full sm:w-auto">
                     Kelola penugasan kasus
                 </x-button>
-                <a href="{{ route('admin.status-kasus.index') }}" class="block text-sm font-medium text-neutral-800 hover:text-neutral-900 hover:underline">
+                <a href="{{ route('admin.status-kasus.index') }}" class="text-sm font-medium text-neutral-800 hover:text-neutral-900 hover:underline">
                     Kelola master status &rarr;
                 </a>
             </div>
@@ -72,15 +72,35 @@
                 @endif
             </div>
 
-            {{-- FR-04: grafik konseling per bulan --}}
-            <div class="rounded-xl border border-neutral-200/60 bg-white p-6 sm:p-8">
-                <div class="flex items-baseline justify-between gap-6">
-                    <p class="text-xs font-medium uppercase tracking-wider text-neutral-600">Aktivitas konseling per bulan</p>
-                    <p class="text-xs text-neutral-600">{{ $konselingPerBulan->sum('jumlah') }} sesi 6 bulan terakhir</p>
+            {{-- FR-04: grafik aktivitas konseling. Data keempat periode sudah dimuat; tombol
+                 mengganti grafik di browser tanpa reload dan tanpa mengubah URL. ?periode= hanya nilai awal. --}}
+            @php($dataAwal = $dataKonselingPerPeriode[$periodeKonseling])
+            <div x-data="grafikPeriode(@js($grafikKonseling), @js($dataKonselingPerPeriode), @js($periodeKonseling))"
+                 class="rounded-xl border border-neutral-200/60 bg-white p-6 sm:p-8">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div class="space-y-1">
+                        <p class="text-xs font-medium uppercase tracking-wider text-neutral-600" x-text="aktif.judul">{{ $dataAwal['judul'] }}</p>
+                        <p class="text-xs text-neutral-600" aria-live="polite" x-text="aktif.ringkasan">{{ $dataAwal['ringkasan'] }}</p>
+                    </div>
+
+                    <div role="group" aria-label="Periode grafik aktivitas konseling"
+                         class="inline-flex rounded-lg border border-neutral-200/80 bg-neutral-50 p-0.5">
+                        @foreach ($daftarPeriodeKonseling as $kunci => $opsi)
+                            @php($aktif = $kunci === $periodeKonseling)
+                            <button type="button"
+                                    x-on:click="pilih(@js($kunci))"
+                                    aria-pressed="{{ $aktif ? 'true' : 'false' }}"
+                                    x-bind:aria-pressed="periode === @js($kunci) ? 'true' : 'false'"
+                                    x-bind:class="{ 'bg-white text-neutral-900 shadow-sm ring-1 ring-neutral-200/80': periode === @js($kunci), 'text-neutral-600 hover:text-neutral-900': periode !== @js($kunci) }"
+                                    class="block rounded-md px-3 py-1.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1 {{ $aktif ? 'bg-white text-neutral-900 shadow-sm ring-1 ring-neutral-200/80' : 'text-neutral-600 hover:text-neutral-900' }}">
+                                {{ $opsi['nama'] }}
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
 
-                <div class="mt-6">
-                    <x-grafik :config="$grafikKonseling" label="Grafik batang aktivitas konseling per bulan, enam bulan terakhir" />
+                <div class="relative mt-6 h-64 w-full">
+                    <canvas x-ref="kanvas" role="img" aria-label="{{ $dataAwal['ariaLabel'] }}" x-bind:aria-label="aktif.ariaLabel"></canvas>
                 </div>
 
                 <p class="mt-6 border-t border-neutral-300/60 pt-4 text-[11px] leading-relaxed text-neutral-600">

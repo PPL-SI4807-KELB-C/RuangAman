@@ -81,9 +81,9 @@
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-xs">{{ $item->updated_at?->translatedFormat('d M Y, H:i') }}</td>
                             <td class="whitespace-nowrap px-6 py-4 text-right">
-                                <div class="inline-flex items-center gap-1.5">
-                                    <a href="{{ route('admin.artikel.show', $item) }}" class="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-surface">Detail</a>
-                                    <a href="{{ route('admin.artikel.edit', $item) }}" class="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-surface">Ubah</a>
+                                <div class="flex items-center justify-end gap-4">
+                                    <a href="{{ route('admin.artikel.show', $item) }}" class="rounded-sm text-xs font-medium text-neutral-700 transition-colors hover:text-neutral-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">Detail</a>
+                                    <a href="{{ route('admin.artikel.edit', $item) }}" class="rounded-sm text-xs font-medium text-neutral-700 transition-colors hover:text-neutral-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">Ubah</a>
                                     <button type="button" @click="$dispatch('open-confirm-modal', {{ Js::from([
                                         'title' => 'Hapus Artikel Edukasi',
                                         'message' => 'Hapus artikel “' . $item->judul . '”? Feedback yang terkait juga akan terhapus. Tindakan ini tidak dapat dibatalkan.',
@@ -91,7 +91,7 @@
                                         'method' => 'DELETE',
                                         'confirmText' => 'Ya, Hapus Artikel',
                                         'confirmVariant' => 'danger',
-                                    ]) }})" class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-safety-rose hover:bg-red-100">Hapus</button>
+                                    ]) }})" class="rounded-sm text-xs font-medium text-safety-rose transition-colors hover:text-safety-alert hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">Hapus</button>
                                 </div>
                             </td>
                         </tr>

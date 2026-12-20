@@ -20,4 +20,9 @@ return [
     */
     'per_halaman' => 10,
 
+    /*
+    | Jumlah notifikasi terbaru yang dimuat di panel lonceng navbar.
+    */
+    'jumlah_panel' => 8,
+
 ];

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 */
 Route::middleware('auth')->controller(NotifikasiController::class)->prefix('notifikasi')->name('notifikasi.')->group(function () {
     Route::get('/', 'index')->name('index');
+    Route::get('/panel', 'panel')->name('panel');
     Route::patch('/baca-semua', 'tandaiSemuaDibaca')->name('baca-semua');
     Route::delete('/hapus-dibaca', 'hapusSudahDibaca')->name('hapus-dibaca');
     Route::get('/{notifikasi}', 'show')->name('show');

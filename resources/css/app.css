@@ -37,3 +37,215 @@
 
     --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
+
+/*
+ * Layout pengguna login (ada sidebar kiri), layar >= 1024 px: pola fluid layout dashboard
+ * (Material, Carbon, Atlassian). Konten mengisi penuh area di samping sidebar dengan gutter
+ * kiri = kanan, dan header atas memakai gutter yang sama supaya tepinya sejajar.
+ * Halaman form/detail yang sempit (max-w-3xl/4xl) tetap selebar aslinya, rata kiri pada tepi konten.
+ */
+@media (min-width: 1024px) {
+    .ra-konten-sidebar {
+        --ra-gutter: 2.5rem;
+    }
+
+    .ra-konten-sidebar :is(main, footer) .mx-auto:is(.max-w-5xl, .max-w-6xl, .max-w-7xl),
+    .ra-konten-sidebar > header > div {
+        max-width: none;
+        margin-left: 0;
+        margin-right: 0;
+        padding-left: var(--ra-gutter);
+        padding-right: var(--ra-gutter);
+    }
+
+    .ra-konten-sidebar :is(main, footer) .mx-auto:is(.max-w-3xl, .max-w-4xl) {
+        margin-left: 0;
+        padding-left: var(--ra-gutter);
+        padding-right: var(--ra-gutter);
+    }
+}
+
+@media (min-width: 1536px) {
+    .ra-konten-sidebar {
+        --ra-gutter: 3rem;
+    }
+}
+
+/*
+ * Animasi RuangAman (terinspirasi koleksi freefrontend.com/css-animations:
+ * reveal on scroll, shimmer button, morphing blob, faded marquee, SVG line draw, scroll progress).
+ * Semua efek gerak hanya aktif di bawah html.ra-anim. Kelas itu dipasang skrip kecil di <head>
+ * kecuali pengguna meminta "kurangi gerakan" atau halaman dibuka browser otomatis (Dusk),
+ * jadi konten selalu tampil normal bila animasi tidak jalan.
+ */
+@keyframes ra-melayang {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-14px); }
+}
+
+@keyframes ra-naik {
+    from { opacity: 0; transform: translateY(32px) scale(0.98); filter: blur(6px); }
+    to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes ra-halaman {
+    from { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes ra-blob {
+    0%, 100% { border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; transform: translate(0, 0) rotate(0deg) scale(1); }
+    33% { border-radius: 63% 37% 41% 59% / 58% 32% 68% 42%; transform: translate(24px, -18px) rotate(40deg) scale(1.06); }
+    66% { border-radius: 37% 63% 52% 48% / 36% 61% 39% 64%; transform: translate(-18px, 14px) rotate(-30deg) scale(0.96); }
+}
+
+@keyframes ra-kilau {
+    from { transform: translateX(-120%) skewX(-20deg); }
+    to { transform: translateX(260%) skewX(-20deg); }
+}
+
+@keyframes ra-denyut {
+    0% { box-shadow: 0 0 0 0 rgb(21 128 61 / 0.45); }
+    70%, 100% { box-shadow: 0 0 0 14px rgb(21 128 61 / 0); }
+}
+
+@keyframes ra-marquee {
+    to { transform: translateX(-50%); }
+}
+
+@keyframes ra-gradien {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+
+@keyframes ra-garis {
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes ra-progres {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+/* Teks bergradien hijau (tetap terbaca tanpa animasi). */
+.ra-teks-gradien {
+    background: linear-gradient(90deg, #15803d, #166534 30%, #15803d 60%, #14532d);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* Gerak hanya kalau html.ra-anim terpasang. */
+.ra-anim main {
+    animation: ra-halaman 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ra-anim .ra-melayang {
+    animation: ra-melayang 6s ease-in-out infinite;
+}
+
+.ra-anim [data-masuk] {
+    animation: ra-naik 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--ra-delay, 0ms);
+}
+
+.ra-anim [data-reveal] {
+    opacity: 0;
+}
+
+.ra-anim [data-reveal].is-visible {
+    animation: ra-naik 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--ra-delay, 0ms);
+}
+
+.ra-anim .ra-teks-gradien {
+    animation: ra-gradien 6s ease-in-out infinite;
+}
+
+.ra-blob {
+    position: absolute;
+    border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%;
+    filter: blur(2px);
+    pointer-events: none;
+}
+
+.ra-anim .ra-blob {
+    animation: ra-blob 16s ease-in-out infinite;
+}
+
+.ra-anim .ra-blob-2 {
+    animation-duration: 20s;
+    animation-delay: -6s;
+}
+
+/* Tombol berkilau: kilatan cahaya lewat berkala + cincin denyut. */
+.ra-tombol-kilau {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.ra-tombol-kilau::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    transform: translateX(-120%) skewX(-20deg);
+    pointer-events: none;
+}
+
+.ra-anim .ra-tombol-kilau::after {
+    animation: ra-kilau 3.2s ease-in-out infinite;
+}
+
+.ra-anim .ra-tombol-kilau:hover::after {
+    animation-duration: 0.9s;
+}
+
+.ra-anim .ra-denyut {
+    animation: ra-denyut 2.4s ease-out infinite;
+}
+
+/* Marquee berjalan dengan tepi memudar. */
+.ra-marquee {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.ra-anim .ra-marquee-isi {
+    animation: ra-marquee 28s linear infinite;
+}
+
+.ra-marquee:hover .ra-marquee-isi {
+    animation-play-state: paused;
+}
+
+/* Garis penghubung alur yang tergambar saat terlihat. */
+.ra-anim .ra-garis path {
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+}
+
+.ra-anim .ra-garis.is-visible path {
+    animation: ra-garis 1.6s 0.2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+/* Bilah progres scroll di atas halaman (scroll-driven animation, bila didukung). */
+.ra-progres-scroll {
+    display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+    .ra-anim .ra-progres-scroll {
+        display: block;
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 70;
+        height: 3px;
+        background: linear-gradient(90deg, #4ade80, #15803d);
+        transform-origin: 0 50%;
+        animation: ra-progres linear both;
+        animation-timeline: scroll(root);
+    }
+}

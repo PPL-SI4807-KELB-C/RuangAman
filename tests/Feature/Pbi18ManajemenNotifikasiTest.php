@@ -191,6 +191,100 @@ class Pbi18ManajemenNotifikasiTest extends TestCase
     }
 
     // ---------------------------------------------------------------
+    // Panel lonceng: baca & kelola tanpa pindah halaman (JSON)
+    // ---------------------------------------------------------------
+
+    public function test_navbar_memuat_panel_notifikasi_tanpa_tautan_detail(): void
+    {
+        $this->actingAs($this->pelapor)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('id="panel-notifikasi"', false)
+            ->assertSee('x-data="panelNotifikasi(', false);
+    }
+
+    public function test_panel_hanya_memuat_notifikasi_milik_sendiri_terbaru_dulu(): void
+    {
+        $lama = $this->buatNotifikasi($this->pelapor, ['judul' => 'Lama', 'created_at' => now()->subDay()]);
+        $baru = $this->buatNotifikasi($this->pelapor, ['judul' => 'Baru', 'read_at' => now()]);
+        $this->buatNotifikasi($this->konselor, ['judul' => 'Milik Konselor']);
+
+        $this->actingAs($this->pelapor)
+            ->getJson(route('notifikasi.panel'))
+            ->assertOk()
+            ->assertJsonPath('jumlah_belum_dibaca', 1)
+            ->assertJsonCount(2, 'notifikasi')
+            ->assertJsonPath('notifikasi.0.id', $baru->notifikasi_id)
+            ->assertJsonPath('notifikasi.0.dibaca', true)
+            ->assertJsonPath('notifikasi.1.id', $lama->notifikasi_id)
+            ->assertJsonMissing(['judul' => 'Milik Konselor']);
+
+        $this->actingAs($this->pelapor)
+            ->getJson(route('notifikasi.panel', ['status' => 'belum-dibaca']))
+            ->assertOk()
+            ->assertJsonCount(1, 'notifikasi')
+            ->assertJsonPath('notifikasi.0.id', $lama->notifikasi_id);
+    }
+
+    public function test_panel_dibatasi_jumlah_terbaru(): void
+    {
+        config(['notifikasi.jumlah_panel' => 3]);
+        foreach (range(1, 5) as $i) {
+            $this->buatNotifikasi($this->pelapor, ['judul' => "Notif {$i}"]);
+        }
+
+        $this->actingAs($this->pelapor)
+            ->getJson(route('notifikasi.panel'))
+            ->assertJsonCount(3, 'notifikasi')
+            ->assertJsonPath('jumlah_belum_dibaca', 5);
+    }
+
+    public function test_aksi_panel_mengembalikan_json_tanpa_redirect(): void
+    {
+        $notifikasi = $this->buatNotifikasi($this->pelapor);
+        $lain = $this->buatNotifikasi($this->pelapor);
+
+        $this->actingAs($this->pelapor)
+            ->patchJson(route('notifikasi.baca', $notifikasi))
+            ->assertOk()
+            ->assertJsonPath('notifikasi.dibaca', true)
+            ->assertJsonPath('jumlah_belum_dibaca', 1);
+
+        $this->actingAs($this->pelapor)
+            ->patchJson(route('notifikasi.belum-dibaca', $notifikasi))
+            ->assertOk()
+            ->assertJsonPath('notifikasi.dibaca', false)
+            ->assertJsonPath('jumlah_belum_dibaca', 2);
+
+        $this->actingAs($this->pelapor)
+            ->patchJson(route('notifikasi.baca-semua'))
+            ->assertOk()
+            ->assertJsonPath('jumlah_belum_dibaca', 0);
+
+        $this->actingAs($this->pelapor)
+            ->deleteJson(route('notifikasi.destroy', $lain))
+            ->assertOk()
+            ->assertJsonPath('pesan', 'Notifikasi berhasil dihapus.');
+
+        $this->assertDatabaseMissing('notifikasi', ['notifikasi_id' => $lain->notifikasi_id]);
+    }
+
+    public function test_aksi_panel_tetap_menolak_notifikasi_milik_orang_lain(): void
+    {
+        $milikKonselor = $this->buatNotifikasi($this->konselor);
+
+        $this->actingAs($this->pelapor)->patchJson(route('notifikasi.baca', $milikKonselor))->assertForbidden();
+        $this->actingAs($this->pelapor)->deleteJson(route('notifikasi.destroy', $milikKonselor))->assertForbidden();
+
+        $this->assertDatabaseHas('notifikasi', ['notifikasi_id' => $milikKonselor->notifikasi_id, 'read_at' => null]);
+    }
+
+    public function test_tamu_tidak_dapat_memuat_panel(): void
+    {
+        $this->getJson(route('notifikasi.panel'))->assertUnauthorized();
+    }
+
+    // ---------------------------------------------------------------
     // Notifikasi Sistem manual oleh Admin Kasus (Create/Update/Delete)
     // ---------------------------------------------------------------
 

@@ -3,7 +3,7 @@
 @section('title', $title)
 
 @section('content')
-<div class="mx-auto max-w-3xl space-y-6 py-6">
+<div class="mx-auto max-w-3xl px-4 sm:px-6 py-10 space-y-6">
     <div>
         <a href="{{ route('notifikasi.index') }}" class="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -13,14 +13,14 @@
         </a>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 bg-slate-50/50 px-6 py-5">
+    <div class="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+        <div class="border-b border-neutral-100 bg-neutral-50/50 px-6 py-5">
             <div class="flex flex-wrap items-center gap-2">
                 <x-badge variant="brand">{{ $notifikasi->labelTipe() }}</x-badge>
                 <x-badge variant="success">Sudah Dibaca</x-badge>
             </div>
-            <h1 class="mt-3 text-xl font-bold tracking-tight text-slate-900">{{ $notifikasi->judul }}</h1>
-            <p class="mt-1 text-xs text-slate-500">
+            <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-neutral-900">{{ $notifikasi->judul }}</h1>
+            <p class="mt-1 text-xs text-neutral-500">
                 Diterima
                 <time datetime="{{ $notifikasi->created_at?->toIso8601String() }}">{{ $notifikasi->created_at?->translatedFormat('d M Y, H:i') }} WIB</time>
                 &bull; {{ $notifikasi->created_at?->diffForHumans() }}
@@ -28,10 +28,10 @@
         </div>
 
         <div class="px-6 py-6">
-            <p class="whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ $notifikasi->pesan }}</p>
+            <p class="whitespace-pre-line text-sm leading-relaxed text-neutral-700">{{ $notifikasi->pesan }}</p>
         </div>
 
-        <div class="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4 sm:flex-row sm:justify-end sm:gap-3">
+        <div class="flex flex-col-reverse gap-2 border-t border-neutral-100 bg-neutral-50/50 px-6 py-4 sm:flex-row sm:justify-end sm:gap-3">
             <form method="POST" action="{{ route('notifikasi.belum-dibaca', $notifikasi) }}">
                 @csrf
                 @method('PATCH')

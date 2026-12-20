@@ -65,8 +65,8 @@
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-xs">{{ $feedback->created_at?->translatedFormat('d M Y, H:i') }}</td>
                             <td class="whitespace-nowrap px-6 py-4 text-right">
-                                <div class="inline-flex items-center gap-1.5">
-                                    <a href="{{ route('feedback-saya.edit', $feedback) }}" class="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-surface">Ubah</a>
+                                <div class="flex items-center justify-end gap-4">
+                                    <a href="{{ route('feedback-saya.edit', $feedback) }}" class="rounded-sm text-xs font-medium text-neutral-700 transition-colors hover:text-neutral-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">Ubah</a>
                                     <button type="button" @click="$dispatch('open-confirm-modal', {{ Js::from([
                                         'title' => 'Hapus Feedback',
                                         'message' => 'Hapus feedback Anda untuk artikel ini? Tindakan ini tidak dapat dibatalkan.',
@@ -74,7 +74,7 @@
                                         'method' => 'DELETE',
                                         'confirmText' => 'Ya, Hapus Feedback',
                                         'confirmVariant' => 'danger',
-                                    ]) }})" class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-safety-rose hover:bg-red-100">Hapus</button>
+                                    ]) }})" class="rounded-sm text-xs font-medium text-safety-rose transition-colors hover:text-safety-alert hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">Hapus</button>
                                 </div>
                             </td>
                         </tr>

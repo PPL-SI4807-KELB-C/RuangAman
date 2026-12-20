@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Notifikasi;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,6 +13,11 @@ use Illuminate\View\View;
  * PBI-18: Manajemen Notifikasi Sistem.
  * Pengguna melihat daftar, menandai dibaca/belum dibaca, dan menghapus notifikasi miliknya.
  * Notifikasi dikirim oleh sistem (NotifikasiService), bukan dibuat oleh penerima.
+ *
+ * Panel lonceng di navbar dan daftar notifikasi memakai endpoint yang sama
+ * dengan permintaan JSON (Accept: application/json), sehingga pengguna dapat
+ * membaca dan mengelola notifikasi tanpa berpindah halaman. Tanpa JavaScript,
+ * aksi tetap berjalan sebagai form biasa yang mengalihkan kembali.
  */
 class NotifikasiController extends Controller
 {
@@ -50,7 +56,29 @@ class NotifikasiController extends Controller
     }
 
     /**
+     * Data panel lonceng di navbar: notifikasi terbaru milik pengguna (JSON).
+     */
+    public function panel(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Notifikasi::class);
+
+        $notifikasiList = Notifikasi::query()
+            ->milik(Auth::user())
+            ->when($request->query('status') === 'belum-dibaca', fn ($q) => $q->belumDibaca())
+            ->orderByDesc('created_at')
+            ->orderByDesc('notifikasi_id')
+            ->limit((int) config('notifikasi.jumlah_panel', 8))
+            ->get();
+
+        return response()->json([
+            'jumlah_belum_dibaca' => $this->jumlahBelumDibaca(),
+            'notifikasi' => $notifikasiList->map(fn (Notifikasi $n) => $this->keArray($n))->values(),
+        ]);
+    }
+
+    /**
      * Menampilkan detail notifikasi dan otomatis menandainya sebagai dibaca.
+     * Dipertahankan sebagai cadangan bila JavaScript tidak aktif.
      */
     public function show(Notifikasi $notifikasi): View
     {
@@ -66,7 +94,7 @@ class NotifikasiController extends Controller
         ]);
     }
 
-    public function tandaiDibaca(Notifikasi $notifikasi): RedirectResponse
+    public function tandaiDibaca(Request $request, Notifikasi $notifikasi): RedirectResponse|JsonResponse
     {
         $this->authorize('update', $notifikasi);
 
@@ -74,21 +102,29 @@ class NotifikasiController extends Controller
             $notifikasi->update(['read_at' => now()]);
         }
 
+        if ($request->expectsJson()) {
+            return $this->jawabanJson('Notifikasi ditandai sudah dibaca.', $notifikasi);
+        }
+
         return back()->with('success', 'Notifikasi ditandai sudah dibaca.');
     }
 
-    public function tandaiBelumDibaca(Notifikasi $notifikasi): RedirectResponse
+    public function tandaiBelumDibaca(Request $request, Notifikasi $notifikasi): RedirectResponse|JsonResponse
     {
         $this->authorize('update', $notifikasi);
 
         $notifikasi->update(['read_at' => null]);
+
+        if ($request->expectsJson()) {
+            return $this->jawabanJson('Notifikasi ditandai belum dibaca.', $notifikasi);
+        }
 
         return redirect()
             ->route('notifikasi.index')
             ->with('success', 'Notifikasi ditandai belum dibaca.');
     }
 
-    public function tandaiSemuaDibaca(): RedirectResponse
+    public function tandaiSemuaDibaca(Request $request): RedirectResponse|JsonResponse
     {
         $this->authorize('viewAny', Notifikasi::class);
 
@@ -97,16 +133,26 @@ class NotifikasiController extends Controller
             ->belumDibaca()
             ->update(['read_at' => now()]);
 
-        return back()->with('success', $jumlah > 0
+        $pesan = $jumlah > 0
             ? "{$jumlah} notifikasi ditandai sudah dibaca."
-            : 'Tidak ada notifikasi yang belum dibaca.');
+            : 'Tidak ada notifikasi yang belum dibaca.';
+
+        if ($request->expectsJson()) {
+            return $this->jawabanJson($pesan);
+        }
+
+        return back()->with('success', $pesan);
     }
 
-    public function destroy(Notifikasi $notifikasi): RedirectResponse
+    public function destroy(Request $request, Notifikasi $notifikasi): RedirectResponse|JsonResponse
     {
         $this->authorize('delete', $notifikasi);
 
         $notifikasi->delete();
+
+        if ($request->expectsJson()) {
+            return $this->jawabanJson('Notifikasi berhasil dihapus.');
+        }
 
         return redirect()
             ->route('notifikasi.index')
@@ -130,5 +176,41 @@ class NotifikasiController extends Controller
             ->with('success', $jumlah > 0
                 ? "{$jumlah} notifikasi yang sudah dibaca berhasil dihapus."
                 : 'Tidak ada notifikasi yang sudah dibaca untuk dihapus.');
+    }
+
+    private function jumlahBelumDibaca(): int
+    {
+        return Notifikasi::query()->milik(Auth::user())->belumDibaca()->count();
+    }
+
+    private function jawabanJson(string $pesan, ?Notifikasi $notifikasi = null): JsonResponse
+    {
+        return response()->json([
+            'pesan' => $pesan,
+            'jumlah_belum_dibaca' => $this->jumlahBelumDibaca(),
+            'notifikasi' => $notifikasi ? $this->keArray($notifikasi->refresh()) : null,
+        ]);
+    }
+
+    /**
+     * Bentuk data satu notifikasi untuk panel lonceng.
+     *
+     * @return array<string, mixed>
+     */
+    private function keArray(Notifikasi $notifikasi): array
+    {
+        return [
+            'id' => $notifikasi->notifikasi_id,
+            'judul' => $notifikasi->judul,
+            'pesan' => $notifikasi->pesan,
+            'label_tipe' => $notifikasi->labelTipe(),
+            'ikon' => $notifikasi->ikonTipe(),
+            'dibaca' => $notifikasi->sudahDibaca(),
+            'waktu_relatif' => $notifikasi->created_at?->diffForHumans(),
+            'waktu_lengkap' => $notifikasi->created_at?->translatedFormat('d M Y, H:i').' WIB',
+            'url_baca' => route('notifikasi.baca', $notifikasi),
+            'url_belum_dibaca' => route('notifikasi.belum-dibaca', $notifikasi),
+            'url_hapus' => route('notifikasi.destroy', $notifikasi),
+        ];
     }
 }
