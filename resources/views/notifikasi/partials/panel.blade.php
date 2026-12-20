@@ -25,7 +25,7 @@
        aria-label="Notifikasi{{ $jumlahAwal > 0 ? ' (' . $jumlahAwal . ' belum dibaca)' : '' }}"
        :aria-label="jumlah > 0 ? `Notifikasi (${jumlah} belum dibaca)` : 'Notifikasi'"
        @click.prevent="toggle()"
-       class="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+       class="relative hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors sm:inline-flex hover:bg-neutral-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
        :class="open ? 'border-neutral-900 bg-neutral-50 text-neutral-900' : 'border-neutral-200 text-neutral-700'">
         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ \App\Models\Notifikasi::IKON_DEFAULT }}" />
