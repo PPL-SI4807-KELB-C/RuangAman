@@ -5,7 +5,7 @@
     Tanpa JavaScript, lonceng tetap berupa tautan ke halaman daftar notifikasi.
 --}}
 @php($jumlahAwal = (int) ($jumlahNotifikasiBelumDibaca ?? 0))
-<div class="sm:relative"
+<div class="hidden sm:relative sm:block"
      x-data="panelNotifikasi({{ Js::from([
          'urlPanel' => route('notifikasi.panel'),
          'urlBacaSemua' => route('notifikasi.baca-semua'),
