@@ -4,8 +4,11 @@ namespace Tests\Browser;
 
 use App\Models\JadwalKonseling;
 use App\Models\Konselor;
+use App\Models\LaporanKasus;
+use App\Models\PenangananKasus;
 use App\Models\Role;
 use App\Models\SesiKonseling;
+use App\Models\StatusKasus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Laravel\Dusk\Browser;
@@ -383,16 +386,48 @@ class KonselingTest extends DuskTestCase
         $this->assertNull($slot->user_id);
     }
 
+    /**
+     * PBI-15 (setelah PR #26): sesi konseling dicatat untuk laporan kasus yang ditugaskan
+     * ke konselor. Helper ini menyiapkan laporan beserta penugasannya.
+     */
+    private function laporanDitugaskanKe(User $konselorUser, string $kode): LaporanKasus
+    {
+        $pelapor = User::where('email', 'pelapor@ruangaman.test')->firstOrFail();
+
+        $laporan = LaporanKasus::query()->create([
+            'user_id' => $pelapor->user_id,
+            'status_id' => StatusKasus::where('nama_status', 'Proses')->value('status_id'),
+            'kode_laporan' => $kode,
+            'judul' => 'Laporan Uji '.$kode,
+            'kategori_kekerasan' => 'Psikis',
+            'lokasi_kejadian' => 'Bandung',
+            'kronologi' => 'Kronologi laporan uji untuk pengujian UAT sesi konseling.',
+            'waktu_kejadian' => now()->subDays(3),
+            'tingkat_urgensi' => 'sedang',
+            'mode_anonim' => true,
+        ]);
+
+        PenangananKasus::query()->create([
+            'laporan_id' => $laporan->laporan_id,
+            'petugas_id' => $konselorUser->user_id,
+            'tanggal_mulai' => now()->subDays(2)->toDateString(),
+        ]);
+
+        return $laporan;
+    }
+
     public function test_uat_037_konselor_mencatat_sesi_konseling(): void
     {
         $konselorUser = User::where('email', 'konselor@ruangaman.test')->firstOrFail();
         $pelapor = User::where('email', 'pelapor@ruangaman.test')->firstOrFail();
         $konselorAktif = Konselor::where('user_id', $konselorUser->user_id)->firstOrFail();
+        $laporan = $this->laporanDitugaskanKe($konselorUser, 'RA-2026-UAT037');
 
+        // Jadwal yang bisa ditautkan: berstatus dipesan dan tanggalnya hari ini atau sudah lewat
         $jadwal = JadwalKonseling::query()->create([
             'konselor_id' => $konselorAktif->konselor_id,
             'user_id' => $pelapor->user_id,
-            'tanggal' => now()->addDays(2)->toDateString(),
+            'tanggal' => now()->toDateString(),
             'waktu_mulai' => '11:00:00',
             'waktu_selesai' => '12:00:00',
             'metode' => JadwalKonseling::METODE_ONLINE,
@@ -400,10 +435,11 @@ class KonselingTest extends DuskTestCase
             'status' => JadwalKonseling::STATUS_DIPESAN,
         ]);
 
-        $this->browse(function (Browser $browser) use ($konselorUser, $jadwal) {
+        $this->browse(function (Browser $browser) use ($konselorUser, $jadwal, $laporan) {
             $browser->loginAs($konselorUser)
                 ->visit('/sesi-konseling/create')
                 ->waitForText('Catat Sesi Konseling')
+                ->select('laporan_id', (string) $laporan->laporan_id)
                 ->select('jadwal_id', (string) $jadwal->jadwal_id)
                 ->type('catatan', 'Sesi konseling pertama berjalan aman, penyintas menyampaikan kondisi terkini.')
                 ->type('hasil', 'Rekomendasi sesi lanjutan minggu depan dan pemantauan berkala.')
@@ -415,6 +451,8 @@ class KonselingTest extends DuskTestCase
         });
 
         $this->assertDatabaseHas('sesi_konseling', [
+            'laporan_id' => $laporan->laporan_id,
+            'konselor_id' => $konselorAktif->konselor_id,
             'jadwal_id' => $jadwal->jadwal_id,
             'catatan' => 'Sesi konseling pertama berjalan aman, penyintas menyampaikan kondisi terkini.',
         ]);
@@ -451,13 +489,20 @@ class KonselingTest extends DuskTestCase
             'status' => JadwalKonseling::STATUS_SELESAI,
         ]);
 
+        $laporanRina = $this->laporanDitugaskanKe($konselorUser, 'RA-2026-UAT038A');
+        $laporanBagas = $this->laporanDitugaskanKe($bagasUser, 'RA-2026-UAT038B');
+
         $sesiRina = SesiKonseling::query()->create([
+            'laporan_id' => $laporanRina->laporan_id,
+            'konselor_id' => $konselorRina->konselor_id,
             'jadwal_id' => $jadwalRina->jadwal_id,
             'catatan' => 'Catatan riwayat sesi milik Konselor Rina.',
             'hasil' => 'Rekomendasi pemulihan tahap awal.',
         ]);
 
         $sesiBagas = SesiKonseling::query()->create([
+            'laporan_id' => $laporanBagas->laporan_id,
+            'konselor_id' => $konselorBagas->konselor_id,
             'jadwal_id' => $jadwalBagas->jadwal_id,
             'catatan' => 'Catatan riwayat sesi rahasia milik Konselor Bagas.',
             'hasil' => 'Rekomendasi lanjutan khusus.',
