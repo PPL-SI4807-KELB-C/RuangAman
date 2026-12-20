@@ -85,7 +85,7 @@
 
     <x-textarea
         name="hasil"
-        label="Rekomendasi &amp; Hasil Tindak Lanjut"
+        label="Rekomendasi & Hasil Tindak Lanjut"
         :value="$sesi->hasil"
         rows="4"
         placeholder="Rekomendasi langkah pemulihan, rujukan layanan lanjutan, atau jadwal sesi berikutnya..."

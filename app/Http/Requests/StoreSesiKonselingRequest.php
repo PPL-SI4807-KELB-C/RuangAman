@@ -94,7 +94,7 @@ class StoreSesiKonselingRequest extends SesiKonselingRequest
                         return;
                     }
 
-                    if ((string) $jadwal->tanggal > now()->toDateString()) {
+                    if (\Illuminate\Support\Carbon::parse($jadwal->tanggal)->toDateString() > now()->toDateString()) {
                         $validator->errors()->add('jadwal_id', 'Sesi konseling hanya dapat dicatat untuk jadwal yang tanggalnya hari ini atau sudah lewat.');
 
                         return;
