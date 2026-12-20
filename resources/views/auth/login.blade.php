@@ -55,17 +55,5 @@
             <a href="{{ route('lacak.form') }}" class="font-semibold text-neutral-900 hover:underline">Lacak status laporan</a>
         </p>
     </div>
-
-    @if (app()->environment('local', 'testing'))
-        <x-alert variant="info" title="Akun uji coba (seeder, hanya lingkungan lokal)">
-            <ul class="space-y-0.5">
-                <li><strong>Admin:</strong> <code>admin@ruangaman.test</code></li>
-                <li><strong>Konselor:</strong> <code>konselor@ruangaman.test</code></li>
-                <li><strong>Pelapor:</strong> <code>pelapor@ruangaman.test</code></li>
-                <li>Kata sandi semua akun: <code>password</code></li>
-            </ul>
-        </x-alert>
-    @endif
-
 </div>
 @endsection
