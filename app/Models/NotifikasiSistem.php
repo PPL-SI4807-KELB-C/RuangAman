@@ -19,10 +19,42 @@ class NotifikasiSistem extends Model
 
     public const TARGET_SEMUA = 'semua';
 
+    public const TARGET_KEGIATAN = 'kegiatan';
+
     public const TARGET_OPTIONS = [
         self::TARGET_USER => '1 Pengguna',
         self::TARGET_ROLE => '1 Role',
+        self::TARGET_KEGIATAN => 'Peserta Kegiatan',
         self::TARGET_SEMUA => 'Semua Pengguna',
+    ];
+
+    public const PESERTA_TERDAFTAR = 'terdaftar';
+
+    public const PESERTA_HADIR = 'hadir';
+
+    public const PESERTA_TIDAK_HADIR = 'tidak_hadir';
+
+    /**
+     * Kelompok peserta kegiatan yang dapat dipilih sebagai penerima.
+     */
+    public const PESERTA_OPTIONS = [
+        self::PESERTA_TERDAFTAR => 'Semua peserta terdaftar',
+        self::PESERTA_HADIR => 'Hanya yang hadir',
+        self::PESERTA_TIDAK_HADIR => 'Hanya yang tidak hadir',
+    ];
+
+    /**
+     * Status pendaftaran (PBI-05) yang termasuk tiap kelompok peserta.
+     * Pendaftaran yang dibatalkan tidak pernah menerima notifikasi.
+     */
+    public const STATUS_PENDAFTARAN_PESERTA = [
+        self::PESERTA_TERDAFTAR => [
+            PendaftaranKegiatan::STATUS_AKTIF,
+            PendaftaranKegiatan::STATUS_HADIR,
+            PendaftaranKegiatan::STATUS_TIDAK_HADIR,
+        ],
+        self::PESERTA_HADIR => [PendaftaranKegiatan::STATUS_HADIR],
+        self::PESERTA_TIDAK_HADIR => [PendaftaranKegiatan::STATUS_TIDAK_HADIR],
     ];
 
     public const STATUS_TERJADWAL = 'terjadwal';
@@ -45,6 +77,8 @@ class NotifikasiSistem extends Model
         'target',
         'target_user_id',
         'target_role_id',
+        'target_kegiatan_id',
+        'target_status_peserta',
         'status',
         'jadwal_kirim',
         'terkirim_at',
@@ -76,6 +110,11 @@ class NotifikasiSistem extends Model
     public function targetRole(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'target_role_id', 'role_id');
+    }
+
+    public function targetKegiatan(): BelongsTo
+    {
+        return $this->belongsTo(KegiatanEdukasi::class, 'target_kegiatan_id', 'kegiatan_id');
     }
 
     /**
@@ -116,6 +155,8 @@ class NotifikasiSistem extends Model
         return match ($this->target) {
             self::TARGET_USER => 'Pengguna: '.($this->targetUser?->nama_tampilan ?? 'akun tidak ditemukan'),
             self::TARGET_ROLE => 'Role: '.($this->targetRole?->nama_role ?? 'role tidak ditemukan'),
+            self::TARGET_KEGIATAN => (self::PESERTA_OPTIONS[$this->target_status_peserta] ?? 'Peserta')
+                .' — '.($this->targetKegiatan?->judul ?? 'kegiatan tidak ditemukan'),
             self::TARGET_SEMUA => 'Semua pengguna aktif',
             default => '-',
         };

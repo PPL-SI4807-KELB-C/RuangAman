@@ -46,6 +46,17 @@ abstract class NotifikasiSistemRequest extends FormRequest
                 'integer',
                 Rule::exists('roles', 'role_id'),
             ],
+            'target_kegiatan_id' => [
+                'nullable',
+                Rule::requiredIf($this->input('target') === NotifikasiSistem::TARGET_KEGIATAN),
+                'integer',
+                Rule::exists('kegiatan_edukasi', 'kegiatan_id'),
+            ],
+            'target_status_peserta' => [
+                'nullable',
+                Rule::requiredIf($this->input('target') === NotifikasiSistem::TARGET_KEGIATAN),
+                Rule::in(array_keys(NotifikasiSistem::PESERTA_OPTIONS)),
+            ],
             'waktu_kirim' => ['required', Rule::in(array_keys(self::WAKTU_KIRIM_OPTIONS))],
             'jadwal_kirim' => [
                 'nullable',
@@ -65,6 +76,7 @@ abstract class NotifikasiSistemRequest extends FormRequest
     {
         $data = $this->validated();
         $terjadwal = $data['waktu_kirim'] === self::KIRIM_TERJADWAL;
+        $kegiatan = $data['target'] === NotifikasiSistem::TARGET_KEGIATAN;
 
         return [
             'judul' => $data['judul'],
@@ -72,6 +84,8 @@ abstract class NotifikasiSistemRequest extends FormRequest
             'target' => $data['target'],
             'target_user_id' => $data['target'] === NotifikasiSistem::TARGET_USER ? (int) $data['target_user_id'] : null,
             'target_role_id' => $data['target'] === NotifikasiSistem::TARGET_ROLE ? (int) $data['target_role_id'] : null,
+            'target_kegiatan_id' => $kegiatan ? (int) $data['target_kegiatan_id'] : null,
+            'target_status_peserta' => $kegiatan ? $data['target_status_peserta'] : null,
             'status' => NotifikasiSistem::STATUS_TERJADWAL,
             'jadwal_kirim' => $terjadwal ? $data['jadwal_kirim'] : null,
         ];
@@ -99,6 +113,10 @@ abstract class NotifikasiSistemRequest extends FormRequest
             'target_user_id.exists' => 'Pengguna penerima tidak ditemukan atau tidak aktif.',
             'target_role_id.required' => 'Pilih role penerima.',
             'target_role_id.exists' => 'Role penerima tidak ditemukan.',
+            'target_kegiatan_id.required' => 'Pilih kegiatan yang pesertanya akan menerima notifikasi.',
+            'target_kegiatan_id.exists' => 'Kegiatan tidak ditemukan.',
+            'target_status_peserta.required' => 'Pilih kelompok peserta penerima.',
+            'target_status_peserta.in' => 'Kelompok peserta tidak valid.',
             'waktu_kirim.required' => 'Pilih waktu pengiriman.',
             'jadwal_kirim.required' => 'Tentukan tanggal dan jam pengiriman.',
             'jadwal_kirim.after' => 'Jadwal kirim harus setelah waktu sekarang.',

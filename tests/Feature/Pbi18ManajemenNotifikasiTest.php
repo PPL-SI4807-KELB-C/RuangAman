@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\KegiatanEdukasi;
 use App\Models\Notifikasi;
 use App\Models\NotifikasiSistem;
+use App\Models\PendaftaranKegiatan;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\NotifikasiService;
@@ -498,6 +500,143 @@ class Pbi18ManajemenNotifikasiTest extends TestCase
         $this->actingAs($this->admin)->delete(route('admin.notifikasi-sistem.destroy', $kiriman))->assertRedirect();
 
         $this->assertDatabaseMissing('notifikasi_sistem', ['notifikasi_sistem_id' => $kiriman->notifikasi_sistem_id]);
+    }
+
+    /**
+     * Membuat kegiatan dengan peserta berstatus tertentu, mengembalikan [kegiatan, user per status].
+     *
+     * @return array{0: KegiatanEdukasi, 1: array<string, User>}
+     */
+    private function buatKegiatanDenganPeserta(): array
+    {
+        $kegiatan = KegiatanEdukasi::create([
+            'judul' => 'Webinar Uji Notifikasi',
+            'deskripsi' => 'Kegiatan untuk pengujian notifikasi peserta.',
+            'narasumber' => 'Narasumber Uji',
+            'tanggal_mulai' => now()->subDay()->toDateString(),
+            'waktu_mulai' => '09:00',
+            'tanggal_selesai' => now()->subDay()->toDateString(),
+            'waktu_selesai' => '11:00',
+            'metode' => KegiatanEdukasi::METODE_ONLINE,
+            'kuota' => 50,
+            'status' => KegiatanEdukasi::STATUS_SELESAI,
+        ]);
+
+        $peserta = [];
+        foreach ([PendaftaranKegiatan::STATUS_AKTIF, PendaftaranKegiatan::STATUS_HADIR, PendaftaranKegiatan::STATUS_TIDAK_HADIR, PendaftaranKegiatan::STATUS_DIBATALKAN] as $status) {
+            $peserta[$status] = User::factory()->create(['role_id' => $this->pelapor->role_id, 'status' => 'aktif']);
+            PendaftaranKegiatan::create([
+                'kegiatan_id' => $kegiatan->kegiatan_id,
+                'user_id' => $peserta[$status]->user_id,
+                'status_pendaftaran' => $status,
+            ]);
+        }
+
+        return [$kegiatan, $peserta];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function penerimaKiriman(string $judul): array
+    {
+        $id = NotifikasiSistem::where('judul', $judul)->value('notifikasi_sistem_id');
+
+        return Notifikasi::where('notifikasi_sistem_id', $id)->pluck('user_id')->map(fn ($u) => (int) $u)->sort()->values()->all();
+    }
+
+    public function test_admin_mengirim_notifikasi_ke_semua_peserta_kegiatan(): void
+    {
+        [$kegiatan, $peserta] = $this->buatKegiatanDenganPeserta();
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'judul' => 'Info peserta',
+            'target' => NotifikasiSistem::TARGET_KEGIATAN,
+            'target_kegiatan_id' => $kegiatan->kegiatan_id,
+            'target_status_peserta' => NotifikasiSistem::PESERTA_TERDAFTAR,
+        ]))->assertSessionHasNoErrors();
+
+        $harapan = collect([PendaftaranKegiatan::STATUS_AKTIF, PendaftaranKegiatan::STATUS_HADIR, PendaftaranKegiatan::STATUS_TIDAK_HADIR])
+            ->map(fn ($s) => (int) $peserta[$s]->user_id)->sort()->values()->all();
+
+        // Peserta yang membatalkan pendaftaran dan pengguna lain tidak menerima.
+        $this->assertSame($harapan, $this->penerimaKiriman('Info peserta'));
+        $this->assertStringContainsString('Webinar Uji Notifikasi', NotifikasiSistem::where('judul', 'Info peserta')->first()->targetLabel());
+    }
+
+    public function test_admin_mengirim_notifikasi_hanya_ke_peserta_yang_hadir_atau_tidak_hadir(): void
+    {
+        [$kegiatan, $peserta] = $this->buatKegiatanDenganPeserta();
+        $nonaktif = $peserta[PendaftaranKegiatan::STATUS_HADIR];
+
+        foreach ([NotifikasiSistem::PESERTA_HADIR => PendaftaranKegiatan::STATUS_HADIR, NotifikasiSistem::PESERTA_TIDAK_HADIR => PendaftaranKegiatan::STATUS_TIDAK_HADIR] as $kelompok => $status) {
+            $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+                'judul' => "Kelompok {$kelompok}",
+                'target' => NotifikasiSistem::TARGET_KEGIATAN,
+                'target_kegiatan_id' => $kegiatan->kegiatan_id,
+                'target_status_peserta' => $kelompok,
+            ]))->assertSessionHasNoErrors();
+
+            $this->assertSame([(int) $peserta[$status]->user_id], $this->penerimaKiriman("Kelompok {$kelompok}"));
+        }
+
+        // Peserta yang akunnya nonaktif tidak menerima.
+        $nonaktif->update(['status' => 'nonaktif']);
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'judul' => 'Hadir setelah nonaktif',
+            'target' => NotifikasiSistem::TARGET_KEGIATAN,
+            'target_kegiatan_id' => $kegiatan->kegiatan_id,
+            'target_status_peserta' => NotifikasiSistem::PESERTA_HADIR,
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame([], $this->penerimaKiriman('Hadir setelah nonaktif'));
+    }
+
+    public function test_form_menampilkan_pilihan_kegiatan_dan_validasinya(): void
+    {
+        [$kegiatan] = $this->buatKegiatanDenganPeserta();
+
+        $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.create'))
+            ->assertOk()
+            ->assertSee('Peserta Kegiatan')
+            ->assertSee('Webinar Uji Notifikasi')
+            ->assertSee('3 peserta')
+            ->assertSee('Hanya yang hadir');
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'target' => NotifikasiSistem::TARGET_KEGIATAN,
+        ]))->assertSessionHasErrors(['target_kegiatan_id', 'target_status_peserta']);
+
+        $this->actingAs($this->admin)->post(route('admin.notifikasi-sistem.store'), $this->dataForm([
+            'target' => NotifikasiSistem::TARGET_KEGIATAN,
+            'target_kegiatan_id' => $kegiatan->kegiatan_id,
+            'target_status_peserta' => 'dibatalkan',
+        ]))->assertSessionHasErrors('target_status_peserta');
+    }
+
+    public function test_notifikasi_terjadwal_ke_peserta_kegiatan_dapat_diubah(): void
+    {
+        [$kegiatan, $peserta] = $this->buatKegiatanDenganPeserta();
+        $kiriman = $this->buatTerjadwal([
+            'target' => NotifikasiSistem::TARGET_KEGIATAN,
+            'target_kegiatan_id' => $kegiatan->kegiatan_id,
+            'target_status_peserta' => NotifikasiSistem::PESERTA_TERDAFTAR,
+        ]);
+
+        $this->actingAs($this->admin)->get(route('admin.notifikasi-sistem.show', $kiriman))
+            ->assertOk()->assertSee('Webinar Uji Notifikasi')->assertSee('3 pengguna aktif');
+
+        $this->actingAs($this->admin)->put(route('admin.notifikasi-sistem.update', $kiriman), $this->dataForm([
+            'target' => NotifikasiSistem::TARGET_SEMUA,
+            'target_kegiatan_id' => $kegiatan->kegiatan_id,
+            'target_status_peserta' => NotifikasiSistem::PESERTA_HADIR,
+            'waktu_kirim' => 'terjadwal',
+            'jadwal_kirim' => now()->addDay()->format('Y-m-d\TH:i'),
+        ]))->assertSessionHasNoErrors();
+
+        // Pindah ke target lain mengosongkan data kegiatan.
+        $kiriman->refresh();
+        $this->assertNull($kiriman->target_kegiatan_id);
+        $this->assertNull($kiriman->target_status_peserta);
     }
 
     public function test_validasi_form_notifikasi_sistem(): void
