@@ -25,11 +25,11 @@
                 </p>
             </div>
 
-            <div class="lg:col-span-4 lg:pt-9 space-y-4">
-                <x-button href="{{ route('konselor.profil.edit') }}" variant="secondary" size="md" class="w-full">
+            <div class="lg:col-span-4 lg:pt-9 flex flex-col items-stretch gap-4 sm:items-start lg:items-end">
+                <x-button href="{{ route('konselor.profil.edit') }}" variant="secondary" size="lg" class="w-full sm:w-auto">
                     Perbarui profil konselor
                 </x-button>
-                <a href="{{ route('pengumuman.index') }}" class="block text-sm font-medium text-neutral-800 hover:text-neutral-900 hover:underline">
+                <a href="{{ route('pengumuman.index') }}" class="text-sm font-medium text-neutral-800 hover:text-neutral-900 hover:underline">
                     Baca pengumuman layanan &rarr;
                 </a>
             </div>

@@ -7,10 +7,10 @@
 ])
 
 @php
-$base = 'inline-flex items-center justify-center rounded font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+$base = 'inline-flex items-center justify-center rounded font-medium transition duration-200 ease-out motion-safe:active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
 $variants = [
-    'primary' => 'bg-brand-600 text-white hover:bg-brand-700',
+    'primary' => 'bg-brand-600 text-white hover:bg-brand-700 hover:shadow-md hover:shadow-brand-600/20 motion-safe:hover:-translate-y-0.5',
     'secondary' => 'border border-neutral-300/70 bg-white text-neutral-800 hover:bg-neutral-50',
     'danger' => 'bg-safety-rose text-white hover:bg-safety-alert',
     'outline-danger' => 'border border-neutral-300/70 bg-white text-safety-rose hover:bg-red-50',

@@ -21,11 +21,11 @@
                 </p>
             </div>
 
-            <div class="lg:col-span-4 lg:pt-9 space-y-4">
-                <x-button href="{{ route('laporan.create') }}" variant="primary" size="md" class="w-full">
+            <div class="lg:col-span-4 lg:pt-9 flex flex-col items-stretch gap-4 sm:items-start lg:items-end">
+                <x-button href="{{ route('laporan.create') }}" variant="primary" size="lg" class="w-full sm:w-auto">
                     Buat laporan baru
                 </x-button>
-                <a href="{{ route('pendaftaran-kegiatan.index') }}" class="block text-sm font-medium text-neutral-800 hover:text-neutral-900 hover:underline">
+                <a href="{{ route('pendaftaran-kegiatan.index') }}" class="text-sm font-medium text-neutral-800 hover:text-neutral-900 hover:underline">
                     Pendaftaran kegiatan saya &rarr;
                 </a>
             </div>

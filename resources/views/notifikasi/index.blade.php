@@ -4,13 +4,7 @@
 
 @section('content')
 @php
-    $iconTipe = [
-        \App\Models\Notifikasi::TIPE_STATUS_BERUBAH => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
-        \App\Models\Notifikasi::TIPE_PENUGASAN_KASUS => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
-        \App\Models\Notifikasi::TIPE_JADWAL_KONSELING => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
-        \App\Models\Notifikasi::TIPE_KEGIATAN => 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2',
-    ];
-    $iconDefault = 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9';
+    $iconDefault = \App\Models\Notifikasi::IKON_DEFAULT;
     $tabs = [
         'semua' => 'Semua',
         'belum-dibaca' => 'Belum Dibaca',
@@ -18,19 +12,20 @@
     ];
 @endphp
 
-<div class="mx-auto max-w-5xl space-y-6 py-6">
+{{-- Angka ringkasan ikut berubah saat notifikasi dibaca di tempat (event notifikasi-jumlah) --}}
+<div class="mx-auto max-w-5xl px-4 sm:px-6 py-10 space-y-6" x-data="{ belum: {{ $jumlahBelumDibaca }}, total: {{ $jumlahBelumDibaca + $jumlahSudahDibaca }} }" @notifikasi-jumlah.window="belum = $event.detail.jumlah">
     {{-- Header Halaman --}}
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Notifikasi Saya</h1>
-            <p class="mt-1 text-sm text-slate-600">
+            <h1 class="text-2xl font-extrabold tracking-tight text-neutral-900">Notifikasi Saya</h1>
+            <p class="mt-1 text-sm text-neutral-600">
                 Pemberitahuan dari sistem RuangAman untuk akun Anda, seperti informasi layanan dari Admin Kasus.
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
             @if ($jumlahBelumDibaca > 0)
-                <form method="POST" action="{{ route('notifikasi.baca-semua') }}">
+                <form method="POST" action="{{ route('notifikasi.baca-semua') }}" x-show="belum > 0">
                     @csrf
                     @method('PATCH')
                     <x-button type="submit" variant="primary" size="md">Tandai Semua Dibaca</x-button>
@@ -58,30 +53,30 @@
 
     {{-- Ringkasan --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total</p>
-            <p class="mt-1 text-2xl font-bold text-slate-900">{{ $jumlahBelumDibaca + $jumlahSudahDibaca }}</p>
+        <div class="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Total</p>
+            <p class="mt-1 text-2xl font-bold text-neutral-900">{{ $jumlahBelumDibaca + $jumlahSudahDibaca }}</p>
         </div>
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Belum Dibaca</p>
-            <p class="mt-1 text-2xl font-bold text-brand-700">{{ $jumlahBelumDibaca }}</p>
+        <div class="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Belum Dibaca</p>
+            <p class="mt-1 text-2xl font-bold text-brand-700" x-text="belum">{{ $jumlahBelumDibaca }}</p>
         </div>
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sudah Dibaca</p>
-            <p class="mt-1 text-2xl font-bold text-slate-700">{{ $jumlahSudahDibaca }}</p>
+        <div class="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Sudah Dibaca</p>
+            <p class="mt-1 text-2xl font-bold text-neutral-700" x-text="total - belum">{{ $jumlahSudahDibaca }}</p>
         </div>
     </div>
 
     {{-- Filter --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Filter status baca">
+        <nav class="inline-flex rounded-xl border border-neutral-200 bg-white p-1 shadow-sm" aria-label="Filter status baca">
             @foreach ($tabs as $key => $label)
                 <a href="{{ route('notifikasi.index', array_filter(['status' => $key === 'semua' ? null : $key, 'tipe' => $tipe])) }}"
-                   class="rounded-lg px-3 py-1.5 text-sm font-medium transition {{ $status === $key ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100' }}"
+                   class="rounded-lg px-3 py-1.5 text-sm font-medium transition {{ $status === $key ? 'bg-brand-600 text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-100' }}"
                    @if ($status === $key) aria-current="page" @endif>
                     {{ $label }}
                     @if ($key === 'belum-dibaca' && $jumlahBelumDibaca > 0)
-                        <span class="ml-1 rounded-full px-1.5 text-xs {{ $status === $key ? 'bg-white/20' : 'bg-brand-100 text-brand-800' }}">{{ $jumlahBelumDibaca }}</span>
+                        <span class="ml-1 rounded-full px-1.5 text-xs {{ $status === $key ? 'bg-white/20' : 'bg-brand-100 text-brand-800' }}" x-show="belum > 0" x-text="belum">{{ $jumlahBelumDibaca }}</span>
                     @endif
                 </a>
             @endforeach
@@ -93,7 +88,7 @@
             @endif
             <label for="filter-tipe" class="sr-only">Filter jenis notifikasi</label>
             <select id="filter-tipe" name="tipe" onchange="this.form.submit()"
-                    class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                    class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-700 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
                 <option value="">Semua Jenis</option>
                 @foreach ($daftarTipe as $value => $label)
                     <option value="{{ $value }}" @selected($tipe === $value)>{{ $label }}</option>
@@ -104,57 +99,67 @@
     </div>
 
     {{-- Daftar Notifikasi --}}
-    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <ul class="divide-y divide-slate-100" role="list">
+    <div class="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+        <ul class="divide-y divide-neutral-100" role="list">
             @forelse ($notifikasiList as $notifikasi)
                 @php $belum = ! $notifikasi->sudahDibaca(); @endphp
-                <li class="flex flex-col gap-3 px-5 py-4 transition hover:bg-slate-50/80 sm:flex-row sm:items-start sm:justify-between {{ $belum ? 'bg-brand-50/40' : '' }}">
+                {{-- Klik judul membuka isi pesan di tempat (otomatis ditandai dibaca), tanpa pindah halaman --}}
+                <li x-data="itemNotifikasi({{ Js::from([
+                        'dibaca' => ! $belum,
+                        'urlBaca' => route('notifikasi.baca', $notifikasi),
+                        'urlBelumDibaca' => route('notifikasi.belum-dibaca', $notifikasi),
+                    ]) }})"
+                    class="flex flex-col gap-3 px-5 py-4 transition hover:bg-neutral-50/80 sm:flex-row sm:items-start sm:justify-between"
+                    :class="dibaca ? '' : 'bg-brand-50/40'">
                     <div class="flex min-w-0 flex-1 items-start gap-3">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full {{ $belum ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500' }}">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                             :class="dibaca ? 'bg-neutral-100 text-neutral-500' : 'bg-brand-100 text-brand-700'">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $iconTipe[$notifikasi->tipe] ?? $iconDefault }}" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $notifikasi->ikonTipe() }}" />
                             </svg>
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                @if ($belum)
-                                    <span class="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-hidden="true"></span>
-                                    <span class="sr-only">Belum dibaca:</span>
-                                @endif
+                                <span x-show="!dibaca" @if (! $belum) x-cloak @endif class="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-hidden="true"></span>
+                                <span x-show="!dibaca" @if (! $belum) x-cloak @endif class="sr-only">Belum dibaca:</span>
                                 <a href="{{ route('notifikasi.show', $notifikasi) }}"
-                                   class="truncate text-sm hover:text-brand-700 hover:underline {{ $belum ? 'font-semibold text-slate-900' : 'font-medium text-slate-700' }}">
+                                   @click.prevent="bukaItem()"
+                                   :aria-expanded="luas.toString()"
+                                   class="text-left text-sm hover:text-brand-700 hover:underline"
+                                   :class="dibaca ? 'font-medium text-neutral-700' : 'font-semibold text-neutral-900'">
                                     {{ $notifikasi->judul }}
                                 </a>
                                 <x-badge variant="{{ $belum ? 'brand' : 'slate' }}">{{ $notifikasi->labelTipe() }}</x-badge>
                             </div>
-                            <p class="mt-1 line-clamp-2 text-sm text-slate-600">{{ $notifikasi->pesan }}</p>
-                            <p class="mt-1 text-xs text-slate-400">
+                            <p class="mt-1 whitespace-pre-line text-sm text-neutral-600" :class="luas ? '' : 'line-clamp-2'">{{ $notifikasi->pesan }}</p>
+                            <button type="button" @click="bukaItem()" x-cloak x-show="true"
+                                    class="mt-1 text-xs font-medium text-brand-700 hover:underline"
+                                    x-text="luas ? 'Tutup pesan' : 'Baca selengkapnya'"></button>
+                            <p class="mt-1 text-xs text-neutral-400">
                                 <time datetime="{{ $notifikasi->created_at?->toIso8601String() }}">
                                     {{ $notifikasi->created_at?->translatedFormat('d M Y, H:i') }} WIB
                                 </time>
                                 &bull; {{ $notifikasi->created_at?->diffForHumans() }}
                             </p>
+                            <p x-show="galat" x-cloak x-text="galat" class="mt-1 text-xs text-safety-rose" role="alert"></p>
                         </div>
                     </div>
 
                     <div class="flex shrink-0 items-center gap-2 sm:pl-4">
-                        @if ($belum)
-                            <form method="POST" action="{{ route('notifikasi.baca', $notifikasi) }}">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50">
-                                    Tandai Dibaca
-                                </button>
-                            </form>
-                        @else
-                            <form method="POST" action="{{ route('notifikasi.belum-dibaca', $notifikasi) }}">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50">
-                                    Tandai Belum Dibaca
-                                </button>
-                            </form>
-                        @endif
+                        <form method="POST" action="{{ route('notifikasi.baca', $notifikasi) }}" x-show="!dibaca" @if (! $belum) x-cloak @endif @submit.prevent="tandai(true)">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 shadow-sm hover:bg-neutral-50">
+                                Tandai Dibaca
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('notifikasi.belum-dibaca', $notifikasi) }}" x-show="dibaca" @if ($belum) x-cloak @endif @submit.prevent="tandai(false)">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 shadow-sm hover:bg-neutral-50">
+                                Tandai Belum Dibaca
+                            </button>
+                        </form>
 
                         <button
                             type="button"
@@ -174,10 +179,10 @@
                 </li>
             @empty
                 <li class="px-6 py-12 text-center">
-                    <svg class="mx-auto h-10 w-10 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <svg class="mx-auto h-10 w-10 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="{{ $iconDefault }}" />
                     </svg>
-                    <p class="mt-3 text-sm font-medium text-slate-700">
+                    <p class="mt-3 text-sm font-medium text-neutral-700">
                         @if ($status === 'belum-dibaca')
                             Tidak ada notifikasi yang belum dibaca.
                         @elseif ($status === 'dibaca')
@@ -186,13 +191,13 @@
                             Belum ada notifikasi.
                         @endif
                     </p>
-                    <p class="mt-1 text-xs text-slate-500">Notifikasi akan muncul di sini saat Admin Kasus mengirimkan pemberitahuan untuk Anda.</p>
+                    <p class="mt-1 text-xs text-neutral-500">Notifikasi akan muncul di sini saat Admin Kasus mengirimkan pemberitahuan untuk Anda.</p>
                 </li>
             @endforelse
         </ul>
 
         @if ($notifikasiList->hasPages())
-            <div class="border-t border-slate-200 bg-slate-50 px-6 py-3">
+            <div class="border-t border-neutral-200 bg-neutral-50 px-6 py-3">
                 {{ $notifikasiList->links() }}
             </div>
         @endif

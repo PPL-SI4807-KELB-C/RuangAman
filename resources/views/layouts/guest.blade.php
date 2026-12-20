@@ -13,6 +13,12 @@
     <link rel="manifest" href="/site.webmanifest">
     <meta name="theme-color" content="#15803d">
 
+    {{-- Animasi hanya aktif bila pengguna tidak meminta "kurangi gerakan" dan bukan browser otomatis (Dusk). --}}
+    <script>
+        if (!navigator.webdriver && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.documentElement.classList.add('ra-anim');
+        }
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="flex min-h-screen flex-col bg-white text-neutral-900 antialiased font-sans selection:bg-neutral-200" x-data="quickExit('{{ route('logout') }}')" @keydown.escape.window="handleEscape()">

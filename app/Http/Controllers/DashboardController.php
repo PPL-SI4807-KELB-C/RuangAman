@@ -8,6 +8,8 @@ use App\Models\LogPenanganan;
 use App\Models\PenangananKasus;
 use App\Models\StatusKasus;
 use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -50,16 +52,19 @@ class DashboardController extends Controller
             ->values();
 
         $totalLaporan = $statusList->sum('laporan_kasus_count');
-        $konselingPerBulan = $this->konselingPerBulan();
+        $periode = $this->periodeKonseling();
+        $konselingPerPeriode = $this->konselingSemuaPeriode();
 
         return view('dashboard.admin', [
             'title' => 'Dashboard Admin Kasus — RuangAman',
             'statusList' => $statusList,
             'totalLaporan' => $totalLaporan,
             'menungguVerifikasi' => $statusList->firstWhere('nama_status', 'Pending')?->laporan_kasus_count ?? 0,
-            'konselingPerBulan' => $konselingPerBulan,
+            'periodeKonseling' => $periode,
+            'daftarPeriodeKonseling' => self::PERIODE_KONSELING,
             'grafikStatus' => $this->grafikStatus($statusList->pluck('laporan_kasus_count', 'nama_status')),
-            'grafikKonseling' => $this->grafikKonseling($konselingPerBulan),
+            'grafikKonseling' => $this->grafikKonseling($konselingPerPeriode[$periode]),
+            'dataKonselingPerPeriode' => $this->dataKonselingPerPeriode($konselingPerPeriode),
             'laporanTerbaru' => LaporanKasus::query()
                 ->with(['statusKasus', 'penangananKasus.petugas'])
                 ->latest('created_at')
@@ -173,13 +178,6 @@ class DashboardController extends Controller
         ]);
     }
 
-    /**
-     * Enam bulan terakhir sebagai deret ['label' => 'Nov 2026', 'jumlah' => int].
-     * Tabel jadwal/sesi konseling belum punya modul CRUD, jadi dibaca lewat query builder
-     * dan pengelompokan per bulan dilakukan di PHP agar portabel ke sqlite (pengujian).
-     *
-     * @return \Illuminate\Support\Collection<int, array{label: string, jumlah: int}>
-     */
     /** Warna tetap per status supaya konsisten dengan lencana status. */
     private const WARNA_STATUS = [
         'Pending' => '#d97706',
@@ -214,16 +212,20 @@ class DashboardController extends Controller
         ];
     }
 
-    /** Konfigurasi Chart.js batang untuk aktivitas konseling per bulan. */
-    private function grafikKonseling(Collection $konselingPerBulan): array
+    /**
+     * Konfigurasi Chart.js batang untuk aktivitas konseling (deret periode awal).
+     *
+     * @param  array{labels: list<string>, data: list<int>}  $deret
+     */
+    private function grafikKonseling(array $deret): array
     {
         return [
             'type' => 'bar',
             'data' => [
-                'labels' => $konselingPerBulan->pluck('label')->all(),
+                'labels' => $deret['labels'],
                 'datasets' => [[
                     'label' => 'Sesi konseling',
-                    'data' => $konselingPerBulan->pluck('jumlah')->all(),
+                    'data' => $deret['data'],
                     'backgroundColor' => '#0f766e',
                     'borderRadius' => 4,
                 ]],
@@ -237,25 +239,106 @@ class DashboardController extends Controller
         ];
     }
 
-    private function konselingPerBulan(): \Illuminate\Support\Collection
+    /**
+     * Pilihan periode grafik aktivitas konseling. ?periode=... hanya menentukan pilihan awal;
+     * tombol filter mengganti grafik di browser tanpa memuat ulang halaman atau mengubah URL.
+     * 'jumlah' = banyak keranjang terakhir yang ditampilkan, termasuk yang sedang berjalan.
+     */
+    public const PERIODE_KONSELING = [
+        'harian' => ['nama' => 'Harian', 'judul' => 'per hari', 'ringkasan' => '14 hari terakhir', 'deskripsi' => 'empat belas hari terakhir', 'jumlah' => 14],
+        'mingguan' => ['nama' => 'Mingguan', 'judul' => 'per minggu', 'ringkasan' => '12 minggu terakhir', 'deskripsi' => 'dua belas minggu terakhir', 'jumlah' => 12],
+        'bulanan' => ['nama' => 'Bulanan', 'judul' => 'per bulan', 'ringkasan' => '6 bulan terakhir', 'deskripsi' => 'enam bulan terakhir', 'jumlah' => 6],
+        'tahunan' => ['nama' => 'Tahunan', 'judul' => 'per tahun', 'ringkasan' => '5 tahun terakhir', 'deskripsi' => 'lima tahun terakhir', 'jumlah' => 5],
+    ];
+
+    public const PERIODE_KONSELING_BAWAAN = 'bulanan';
+
+    /** Periode dari query string; nilai yang tidak dikenal jatuh ke bawaan (bulanan). */
+    private function periodeKonseling(): string
     {
+        $periode = request()->query('periode');
+
+        return is_string($periode) && array_key_exists($periode, self::PERIODE_KONSELING)
+            ? $periode
+            : self::PERIODE_KONSELING_BAWAAN;
+    }
+
+    /** Awal keranjang (hari / minggu mulai Senin / bulan / tahun) yang memuat $tanggal. */
+    private function awalKeranjang(CarbonInterface $tanggal, string $periode): CarbonInterface
+    {
+        return match ($periode) {
+            'harian' => $tanggal->copy()->startOfDay(),
+            'mingguan' => $tanggal->copy()->startOfWeek(CarbonInterface::MONDAY),
+            'tahunan' => $tanggal->copy()->startOfYear(),
+            default => $tanggal->copy()->startOfMonth(),
+        };
+    }
+
+    /**
+     * Deret N keranjang terakhir untuk setiap periode:
+     * ['harian' => ['labels' => [...], 'data' => [...]], 'mingguan' => ..., ...].
+     * Satu query mengambil tanggal sesi sejak awal keranjang tertua di semua periode, lalu
+     * pengelompokan dilakukan di PHP (Carbon) agar portabel ke sqlite (pengujian) dan MySQL.
+     * Tabel jadwal/sesi konseling belum punya modul CRUD, jadi dibaca lewat query builder.
+     *
+     * @return array<string, array{labels: list<string>, data: list<int>}>
+     */
+    private function konselingSemuaPeriode(): array
+    {
+        $keranjangPerPeriode = collect(self::PERIODE_KONSELING)->map(function (array $opsi, string $periode) {
+            $sekarang = $this->awalKeranjang(now(), $periode);
+
+            return collect(range($opsi['jumlah'] - 1, 0))->map(fn (int $mundur) => match ($periode) {
+                'harian' => $sekarang->copy()->subDays($mundur),
+                'mingguan' => $sekarang->copy()->subWeeks($mundur),
+                'tahunan' => $sekarang->copy()->subYearsNoOverflow($mundur),
+                default => $sekarang->copy()->subMonthsNoOverflow($mundur),
+            });
+        });
+
+        $palingAwal = $keranjangPerPeriode->map(fn (Collection $keranjang) => $keranjang->first())->min();
+
         $tanggalSesi = DB::table('sesi_konseling')
             ->join('jadwal_konseling', 'jadwal_konseling.jadwal_id', '=', 'sesi_konseling.jadwal_id')
-            ->pluck('jadwal_konseling.tanggal');
-
-        $perBulan = $tanggalSesi
+            ->where('jadwal_konseling.tanggal', '>=', $palingAwal->toDateString())
+            ->pluck('jadwal_konseling.tanggal')
             ->filter()
-            ->groupBy(fn (string $tanggal) => substr($tanggal, 0, 7))
-            ->map->count();
+            ->map(fn ($tanggal) => Carbon::parse($tanggal));
 
-        return collect(range(5, 0))
-            ->map(function (int $offset) use ($perBulan) {
-                $bulan = now()->startOfMonth()->subMonthsNoOverflow($offset);
+        return $keranjangPerPeriode->map(function (Collection $keranjang, string $periode) use ($tanggalSesi) {
+            $perKeranjang = $tanggalSesi->countBy(
+                fn (CarbonInterface $tanggal) => $this->awalKeranjang($tanggal, $periode)->toDateString()
+            );
 
-                return [
-                    'label' => $bulan->translatedFormat('M Y'),
-                    'jumlah' => (int) ($perBulan[$bulan->format('Y-m')] ?? 0),
-                ];
-            });
+            return [
+                'labels' => $keranjang->map(fn (CarbonInterface $awal) => match ($periode) {
+                    'harian', 'mingguan' => $awal->translatedFormat('d M'),
+                    'tahunan' => $awal->format('Y'),
+                    default => $awal->translatedFormat('M Y'),
+                })->values()->all(),
+                'data' => $keranjang
+                    ->map(fn (CarbonInterface $awal) => (int) ($perKeranjang[$awal->toDateString()] ?? 0))
+                    ->values()
+                    ->all(),
+            ];
+        })->all();
+    }
+
+    /**
+     * Data untuk komponen Alpine 'grafikPeriode': grafik, judul, ringkasan, dan aria-label
+     * tiap periode, supaya tombol filter mengganti grafik tanpa reload dan tanpa mengubah URL.
+     *
+     * @param  array<string, array{labels: list<string>, data: list<int>}>  $konselingPerPeriode
+     * @return array<string, array{labels: list<string>, data: list<int>, judul: string, ringkasan: string, ariaLabel: string}>
+     */
+    private function dataKonselingPerPeriode(array $konselingPerPeriode): array
+    {
+        return collect(self::PERIODE_KONSELING)->map(fn (array $opsi, string $kunci) => [
+            'labels' => $konselingPerPeriode[$kunci]['labels'],
+            'data' => $konselingPerPeriode[$kunci]['data'],
+            'judul' => 'Aktivitas konseling '.$opsi['judul'],
+            'ringkasan' => array_sum($konselingPerPeriode[$kunci]['data']).' sesi '.$opsi['ringkasan'],
+            'ariaLabel' => 'Grafik batang aktivitas konseling '.$opsi['judul'].', '.$opsi['deskripsi'],
+        ])->all();
     }
 }

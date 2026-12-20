@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import Chart from 'chart.js/auto';
+import registerNotifikasi from './notifikasi';
 
 window.Alpine = Alpine;
 
@@ -121,5 +122,89 @@ Alpine.data('grafik', (config) => ({
         this.chart?.destroy();
     },
 }));
+
+/**
+ * Grafik dengan filter periode (FR-04, aktivitas konseling di dashboard Admin).
+ * Data semua periode dikirim sekaligus dari controller; tombol filter hanya mengganti
+ * isi grafik di tempat (chart.update) — tanpa reload dan tanpa mengubah URL.
+ * Instans Chart disimpan di luar state Alpine agar tidak dibungkus proxy reaktif.
+ */
+Alpine.data('grafikPeriode', (config, perPeriode, periodeAwal) => {
+    let chart = null;
+
+    return {
+        periode: periodeAwal,
+
+        get aktif() {
+            return perPeriode[this.periode];
+        },
+
+        init() {
+            chart = new Chart(this.$refs.kanvas, config);
+        },
+
+        pilih(periode) {
+            if (!perPeriode[periode] || periode === this.periode) {
+                return;
+            }
+
+            this.periode = periode;
+            chart.data.labels = [...perPeriode[periode].labels];
+            chart.data.datasets[0].data = [...perPeriode[periode].data];
+            chart.update();
+        },
+
+        destroy() {
+            chart?.destroy();
+        },
+    };
+});
+
+/**
+ * Animasi muncul saat di-scroll.
+ * html.ra-anim dipasang skrip di <head> layout (dilewati untuk "kurangi gerakan" dan Dusk).
+ * - [data-masuk]: animasi sekali saat halaman dibuka.
+ * - [data-reveal]: muncul saat masuk layar; data-delay (ms) membuat efek berurutan.
+ */
+function pasangAnimasiMuncul() {
+    if (!document.documentElement.classList.contains('ra-anim')) {
+        return;
+    }
+
+    document.querySelectorAll('[data-masuk], [data-reveal]').forEach((el) => {
+        if (el.dataset.delay) {
+            el.style.setProperty('--ra-delay', `${el.dataset.delay}ms`);
+        }
+    });
+
+    const target = document.querySelectorAll('[data-reveal]');
+    if (!('IntersectionObserver' in window)) {
+        target.forEach((el) => el.classList.add('is-visible'));
+        return;
+    }
+
+    const observer = new IntersectionObserver(
+        (entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        },
+        { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+    );
+
+    target.forEach((el) => observer.observe(el));
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', pasangAnimasiMuncul);
+} else {
+    pasangAnimasiMuncul();
+}
+
+// PBI-18: panel notifikasi lonceng & baca notifikasi di tempat
+registerNotifikasi(Alpine);
 
 Alpine.start();
