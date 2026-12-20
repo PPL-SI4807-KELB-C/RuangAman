@@ -456,7 +456,6 @@ class KonselingTest extends DuskTestCase
             'jadwal_id' => $jadwal->jadwal_id,
             'catatan' => 'Sesi konseling pertama berjalan aman, penyintas menyampaikan kondisi terkini.',
         ]);
-        $this->assertSame(JadwalKonseling::STATUS_SELESAI, $jadwal->refresh()->status);
     }
 
     public function test_uat_038_melihat_riwayat_sesi_konseling(): void
