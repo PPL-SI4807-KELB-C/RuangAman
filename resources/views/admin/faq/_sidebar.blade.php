@@ -16,8 +16,4 @@
             Pastikan informasi sesuai kebijakan layanan dan urutan tampil sudah tepat.
         </p>
     </div>
-
-    <p class="text-xs text-neutral-600 mt-4 px-1">
-        Pratinjau konten · Contoh pengisian FAQ.
-    </p>
 </div>

@@ -55,7 +55,7 @@ Satu test case UAT = satu method test. Kolom **Test Steps** di sheet menjadi uru
 2. Buat file test sesuai tabel di atas, misalnya `php artisan dusk:make KontenInformasiTest`.
 3. Beri nama method dengan nomor UAT-nya, misalnya `test_uat_010_admin_tambah_istilah_glosarium`.
 4. Tulis komentar strategi pengujian (partisi yang diuji) di atas kelas, sesuai Modul 3 hal. 13.
-5. Login memakai `loginAs` dengan akun seeder: `admin@ruangaman.test`, `konselor@ruangaman.test`, `pelapor@ruangaman.test` (password `password`).
+5. Login memakai `loginAs` dengan akun seeder: `admin@ruangaman.test`, `konselor@ruangaman.test`, `pelapor@ruangaman.test`.
 6. Ambil nama field dari atribut `name="..."` di file Blade, dan teks tombol persis seperti yang tampil di layar.
 7. Setelah `press()` atau `clickLink()` yang berpindah halaman, **selalu** tunggu halaman berikutnya dengan `waitForLocation()` atau `waitForText()` sebelum `assert...`. Tanpa itu test bisa gagal acak dengan `StaleElementReferenceException`.
 
@@ -74,7 +74,7 @@ use Tests\DuskTestCase;
 /**
  * Strategi pengujian (E2E, black-box) PBI-01 s.d. PBI-03.
  * Partisi: data valid tersimpan; field wajib kosong ditolak.
- * Data uji dari DatabaseSeeder (password: "password").
+ * Data uji dari DatabaseSeeder.
  */
 class KontenInformasiTest extends DuskTestCase
 {

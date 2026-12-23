@@ -73,9 +73,6 @@
                     </div>
                 @endif
 
-                <p class="text-xs text-neutral-600 mt-10">
-                    Pratinjau pusat bantuan · Konten FAQ contoh.
-                </p>
             </div>
 
             {{-- Right Column: Support Sidebar --}}
