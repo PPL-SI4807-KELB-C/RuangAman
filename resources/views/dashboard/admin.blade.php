@@ -73,7 +73,7 @@
             </div>
 
             {{-- FR-04: grafik aktivitas konseling. Data keempat periode sudah dimuat; tombol
-                 mengganti grafik di browser tanpa reload dan tanpa mengubah URL. ?periode= hanya nilai awal. --}}
+                 mengganti grafik tanpa reload/ubah URL, dan pilihan bertahan setelah refresh pada tab yang sama. --}}
             @php($dataAwal = $dataKonselingPerPeriode[$periodeKonseling])
             <div x-data="grafikPeriode(@js($grafikKonseling), @js($dataKonselingPerPeriode), @js($periodeKonseling))"
                  class="rounded-xl border border-neutral-200/60 bg-white p-6 sm:p-8">
