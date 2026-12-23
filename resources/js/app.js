@@ -127,19 +127,37 @@ Alpine.data('grafik', (config) => ({
  * Grafik dengan filter periode (FR-04, aktivitas konseling di dashboard Admin).
  * Data semua periode dikirim sekaligus dari controller; tombol filter hanya mengganti
  * isi grafik di tempat (chart.update) — tanpa reload dan tanpa mengubah URL.
+ * Pilihan disimpan di sessionStorage agar bertahan setelah refresh pada tab yang sama.
  * Instans Chart disimpan di luar state Alpine agar tidak dibungkus proxy reaktif.
  */
 Alpine.data('grafikPeriode', (config, perPeriode, periodeAwal) => {
     let chart = null;
+    const kunciPenyimpanan = 'ruangaman.dashboard.periode-konseling';
+    const parameterUrl = new URL(window.location.href).searchParams;
+    const adaPeriodeDiUrl = parameterUrl.has('periode') || parameterUrl.has('periode[]');
+
+    let periodeTersimpan = null;
+    try {
+        periodeTersimpan = window.sessionStorage.getItem(kunciPenyimpanan);
+    } catch {
+        // Grafik tetap berjalan jika penyimpanan sesi tidak tersedia.
+    }
+
+    const periodeAwalAktif = !adaPeriodeDiUrl && perPeriode[periodeTersimpan]
+        ? periodeTersimpan
+        : periodeAwal;
 
     return {
-        periode: periodeAwal,
+        periode: periodeAwalAktif,
 
         get aktif() {
             return perPeriode[this.periode];
         },
 
         init() {
+            const dataAwalAktif = perPeriode[this.periode];
+            config.data.labels = [...dataAwalAktif.labels];
+            config.data.datasets[0].data = [...dataAwalAktif.data];
             chart = new Chart(this.$refs.kanvas, config);
         },
 
@@ -149,6 +167,11 @@ Alpine.data('grafikPeriode', (config, perPeriode, periodeAwal) => {
             }
 
             this.periode = periode;
+            try {
+                window.sessionStorage.setItem(kunciPenyimpanan, periode);
+            } catch {
+                // Pilihan saat ini tetap diterapkan walau tidak bisa disimpan untuk refresh.
+            }
             chart.data.labels = [...perPeriode[periode].labels];
             chart.data.datasets[0].data = [...perPeriode[periode].data];
             chart.update();
