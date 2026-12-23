@@ -4,6 +4,35 @@ Semua perubahan tercatat dalam format standar changelog
 
 ---
 
+## [1.0.0] - 2026-12-23
+
+Rilis akhir proyek: seluruh PBI-01 s.d. PBI-18, fondasi bersama, dan integrasi. Ringkasan hasil ada di [Sprint 2 Review](docs/sprints/sprint-2-review.md).
+
+### Ditambahkan (Added)
+- Manajemen akun pengguna oleh Admin Kasus (PKBC-60) dan Lupa Password lewat email (PKBC-59, PKBC-72).
+- Grafik dashboard untuk tiga peran dengan filter periode (PKBC-8, PKBC-71).
+- Sidebar navigasi dengan submenu (PKBC-66) dan panel notifikasi (PKBC-71).
+- Pencarian penerima dan target peserta kegiatan pada notifikasi sistem (PKBC-26).
+- Pengujian E2E Laravel Dusk untuk skenario UAT, serta pemindaian Trivy di CI (PKBC-8).
+
+### Diubah (Changed)
+- Bagian Pertanyaan umum di beranda menjadi buka-tutup dengan tautan ke Pusat Bantuan (PKBC-73).
+- Validasi Store/Update digabung untuk menghilangkan duplikasi FormRequest (PKBC-56).
+
+### Diperbaiki (Fixed)
+- Hapus lunak saat menarik laporan (PKBC-50), hapus akun dan reset alias Pelapor (PKBC-51).
+- Modal hapus artikel bertumpuk (PKBC-52), header melebar (PKBC-53), zona waktu (PKBC-54).
+- Error 500 pada detail layanan, detail kontak, dan status kasus (PKBC-67, PKBC-68, PKBC-69).
+- Sesi konseling untuk jadwal hari ini (PKBC-23).
+
+### Keamanan (Security)
+- Halaman lacak publik hanya menampilkan kode, status, dan waktu pembaruan (PKBC-55).
+- Percobaan login dibatasi (PKBC-57) dan akun nonaktif ditolak (PKBC-58).
+- Kredensial akun uji dihapus dari halaman login dan dokumentasi (PKBC-70, PKBC-74).
+- Container berjalan sebagai non-root dan dependensi diperbarui sesuai temuan Trivy (PKBC-8, PKBC-65).
+
+---
+
 ## [PKBC-23: Perbaikan Review PM PBI-15] - 2026-12-12
 
 ### Ditambahkan (Added)

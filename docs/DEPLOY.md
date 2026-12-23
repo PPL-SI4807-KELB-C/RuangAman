@@ -59,7 +59,7 @@ Render Free memblokir port SMTP 25, 465, dan 587, jadi Gmail SMTP tidak bisa dip
 
 ## 4. Setelah online (wajib)
 
-- **Ganti password akun demo** (`admin@ruangaman.test`, `konselor@…`, `pelapor@…`), karena password bawaannya `password`.
+- **Ganti kata sandi semua akun bawaan seeder** (admin, konselor, pelapor) lewat menu Akun Pengguna, karena kata sandi bawaannya diketahui umum dari kode seeder.
 - Setiap kali push ke branch yang dipilih, Render akan deploy ulang otomatis.
 
 ## Batasan paket gratis

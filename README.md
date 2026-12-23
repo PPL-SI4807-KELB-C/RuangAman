@@ -9,6 +9,8 @@
 [![Database: MySQL 8.x](https://img.shields.io/badge/Database-MySQL%208.x-orange.svg)](https://mysql.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+**Aplikasi online:** <https://ruangaman.onrender.com> (server gratis, akses pertama setelah lama tidak dipakai bisa butuh sekitar 1 menit)
+
 ---
 
 ## 📌 Daftar Isi
@@ -42,7 +44,7 @@ Kekerasan Berbasis Gender (KBG) di Indonesia masih menghadapi tantangan besar: k
 
 | Domain | Fitur & Deskripsi |
 | :--- | :--- |
-| **Keamanan & Akun** | Registrasi dengan alias/pseudonim, email terenkripsi untuk notifikasi, Role-Based Access Control (Admin, Konselor, Pelapor), dan tombol Keluar Cepat. |
+| **Keamanan & Akun** | Registrasi dengan alias/pseudonim, pembatasan percobaan login, atur ulang kata sandi lewat email, Role-Based Access Control (Admin, Konselor, Pelapor), dan tombol Keluar Cepat. |
 | **Pelaporan Kasus** | Form pengaduan terstruktur, kategori kekerasan tetap, lokasi teks bebas, upload berkas bukti ke penyimpanan privat, dan pembuatan kode lacak unik otomatis. |
 | **Penanganan Kasus** | Alur verifikasi status laporan terpusat, penugasan kasus ke konselor terdaftar, dan audit trail log penanganan (terkunci otomatis). |
 | **Layanan Konseling** | Direktori profil konselor/psikolog, manajemen slot jadwal online/offline, pendaftaran jadwal, dan rekap hasil sesi konseling. |
@@ -61,7 +63,7 @@ Aplikasi RuangAman dikembangkan dengan arsitektur **Monolit Modular MVC (Model-V
 [ Klien / Browser ] (Blade View + Tailwind CSS + Alpine.js + Chart.js)
         │
         ▼ HTTPS
-[ Web Server ] (Nginx / Apache + PHP-FPM)
+[ Web Server ] (Apache + PHP, container Docker)
         │
         ▼
 [ Laravel 13.x Framework ]
@@ -81,7 +83,9 @@ Aplikasi RuangAman dikembangkan dengan arsitektur **Monolit Modular MVC (Model-V
 - **Frontend**: Blade Templating, Tailwind CSS v3/v4, Alpine.js, Chart.js
 - **Database**: MySQL 8.x (InnoDB)
 - **Queue & Mailer**: Database Queue Driver, SMTP (Mailtrap di environment lokal/testing)
-- **Testing**: PHPUnit / Pest Framework
+- **Testing**: PHPUnit (unit dan feature), Laravel Dusk (E2E browser)
+- **CI & Keamanan**: GitHub Actions (pengujian otomatis), Trivy (pemindaian kerentanan dan secret)
+- **Deployment**: Docker di Render, database TiDB Cloud (lihat [DEPLOY.md](docs/DEPLOY.md))
 
 ---
 
@@ -118,7 +122,7 @@ Pengembangan mengikuti metodologi **Scrum** dalam 2 Sprint sesuai kalender perku
 
 - **Sprint 1 (Week 6 – 10: 19 Oktober – 22 November 2026)** — ✅ **Selesai** (11 dari 11 issue Jira berstatus Done; lihat [Sprint 1 Review](docs/sprints/sprint-1-review.md)):
   - Fokus: PBI Fondasi Bersama, PBI-01, PBI-02, PBI-03, PBI-04, PBI-07, PBI-10, PBI-11, PBI-13, PBI-16, PBI-17.
-- **Sprint 2 (Week 11 – 16: 23 November 2026 – 3 Januari 2027)** — 🔄 **Berjalan** (lihat [Sprint 2 Planning](docs/sprints/sprint-2-planning.md)):
+- **Sprint 2 (Week 11 – 16: 23 November 2026 – 3 Januari 2027)** — ✅ **Pengembangan selesai** (git freeze 23 Desember 2026; lihat [Sprint 2 Review](docs/sprints/sprint-2-review.md) dan [Sprint 2 Planning](docs/sprints/sprint-2-planning.md)):
   - Fokus: PBI-05, PBI-06, PBI-08, PBI-09, PBI-12, PBI-14, PBI-15, PBI-18, dan PBI Tim Integrasi Bersama.
 
 ---
@@ -148,7 +152,7 @@ Basis data RuangAman dirancang dengan prinsip **independensi modul**: *setiap PB
 ### Langkah Instalasi
 1. **Clone Repository & Checkout Branch**:
    ```bash
-   git clone https://github.com/<org-name>/RuangAman.git
+   git clone https://github.com/PPL-SI4807-KELB-C/RuangAman.git
    cd RuangAman
    git checkout develop
    ```
@@ -191,11 +195,8 @@ Basis data RuangAman dirancang dengan prinsip **independensi modul**: *setiap PB
    php artisan migrate
    ```
 
-6. **Akun Pengujian Default**:
-   Database TiDB Cloud sudah dilengkapi akun default untuk keperluan testing dan demo:
-   - **Admin Kasus**: `admin@ruangaman.test` (Password: `password`)
-   - **Konselor**: `konselor@ruangaman.test` (Password: `password`)
-   - **Pelapor**: `pelapor@ruangaman.test` (Password: `password`)
+6. **Akun Pengujian**:
+   `DatabaseSeeder` membuat akun contoh untuk peran Admin Kasus, Konselor, dan Pelapor pada database lokal yang kosong. Akun ini hanya untuk pengembangan dan pengujian. Kredensial untuk demo dibagikan langsung oleh tim dan tidak disimpan di repository.
 
 7. **Tautkan Storage Berkas**:
    ```bash
@@ -215,6 +216,14 @@ Basis data RuangAman dirancang dengan prinsip **independensi modul**: *setiap PB
    php artisan serve
    ```
    Buka browser di `http://127.0.0.1:8000`.
+
+### Menjalankan Pengujian
+
+```bash
+php artisan test
+```
+
+Pengujian memakai SQLite in-memory, jadi tidak menyentuh database bersama. Untuk pengujian E2E dengan Laravel Dusk, ikuti [Panduan Dusk](docs/panduan-dusk.md).
 
 ---
 
@@ -243,6 +252,10 @@ Untuk mencegah konflik merge antar enam anggota:
 - [Detail Pembagian PBI & Jadwal Sprint (docs/sprints/)](docs/sprints/sprint-backlog.md)
 - [Sprint 1 Review: hasil, bukti pengujian, dan catatan perbaikan](docs/sprints/sprint-1-review.md)
 - [Sprint 2 Planning: backlog, status awal, dan Definition of Done](docs/sprints/sprint-2-planning.md)
+- [Sprint 2 Review: hasil PBI, pengujian, dan defect](docs/sprints/sprint-2-review.md)
+- [Panduan Deployment (docs/DEPLOY.md)](docs/DEPLOY.md)
+- [Panduan Pengujian E2E (docs/panduan-dusk.md)](docs/panduan-dusk.md)
+- [Riwayat Perubahan (CHANGELOG.md)](CHANGELOG.md)
 - [Artefak Desain: Use Case, ERD, Class Diagram & Mockup (docs/design/)](docs/design/index.md)
 - [Catatan Deviasi & Keputusan Skema (kamus data, Bagian 4)](docs/database/data-dictionary.md#4-catatan-deviasi-yang-disepakati)
 
