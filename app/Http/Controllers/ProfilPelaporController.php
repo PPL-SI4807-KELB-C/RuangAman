@@ -88,7 +88,7 @@ class ProfilPelaporController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         $request->validate([
-            'password' => ['required', 'current_password'],
+            'password' => ['bail', 'required', 'string', 'current_password'],
         ], [
             'password.required' => 'Masukkan kata sandi untuk menghapus akun.',
             'password.current_password' => 'Kata sandi salah.',
