@@ -177,6 +177,10 @@
                 @endif
             </x-card>
 
+            @if ($penanganan->laporanKasus)
+                @include('admin.laporan._keputusan', ['laporan' => $penanganan->laporanKasus, 'daftarPetugas' => collect()])
+            @endif
+
             <!-- Titik Integrasi: Log Penanganan Kasus -->
             <x-card>
                 <div class="flex items-center justify-between mb-4">

@@ -9,7 +9,7 @@ Dokumen ini merangkum hasil **PKBC Sprint 2** pada saat git freeze, 23 Desember 
 | Sprint (Jira) | PKBC Sprint 2 |
 | Sprint Goal | Menyelesaikan PBI lanjutan, integrasi lintas modul, pengujian E2E, dan UAT |
 | Status PBI | PBI-01 s.d. PBI-18, fondasi bersama, dan integrasi berstatus **Done** di Jira |
-| Pengujian otomatis | 391 tes PHPUnit lulus |
+| Pengujian otomatis | 400 tes PHPUnit lulus |
 | UAT | 65 skenario berstatus Passed |
 | Defect | 13 defect hasil UAT, seluruhnya ditutup |
 | Aplikasi | <https://ruangaman.onrender.com> |

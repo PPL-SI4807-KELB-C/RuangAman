@@ -4,6 +4,18 @@ Semua perubahan tercatat dalam format standar changelog
 
 ---
 
+## [1.0.2] - 2026-12-23
+
+### Diperbaiki (Fixed)
+- Status laporan kini berubah lewat keputusan Admin Kasus: setujui, tolak dengan alasan, minta tindak lanjut, dan selesai (FR-15, PKBC-76). Sebelumnya `CaseApprovalService` belum terhubung sehingga laporan tetap Pending.
+- Menugaskan konselor mengubah status laporan dari Pending menjadi Proses (PKBC-76).
+
+### Ditambahkan (Added)
+- Halaman tinjau laporan dan daftar laporan yang menunggu verifikasi (PKBC-76).
+- Notifikasi otomatis ke Pelapor dan petugas saat status kasus berubah (PKBC-76).
+
+---
+
 ## [1.0.1] - 2026-12-23
 
 ### Diperbaiki (Fixed)
