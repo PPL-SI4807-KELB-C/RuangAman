@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\ProfilPelapor;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -93,20 +95,31 @@ class AuthController extends Controller
 
         $rolePelapor = Role::query()->where('nama_role', 'Pelapor')->firstOrFail();
 
-        $user = User::query()->create([
-            'role_id' => $rolePelapor->role_id,
-            'nama_tampilan' => $data['nama_tampilan'],
-            'email' => $data['email'],
-            'password_hash' => $data['password'],
-            'status' => 'aktif',
-        ]);
+        try {
+            $user = DB::transaction(function () use ($data, $rolePelapor) {
+                $user = User::query()->create([
+                    'role_id' => $rolePelapor->role_id,
+                    'nama_tampilan' => $data['nama_tampilan'],
+                    'email' => $data['email'],
+                    'password_hash' => $data['password'],
+                    'status' => 'aktif',
+                ]);
 
-        ProfilPelapor::query()->create([
-            'user_id' => $user->user_id,
-            'alias' => $data['alias'],
-            'kontak_opsional' => null,
-            'preferensi_anonim' => true,
-        ]);
+                ProfilPelapor::query()->create([
+                    'user_id' => $user->user_id,
+                    'alias' => $data['alias'],
+                    'kontak_opsional' => null,
+                    'preferensi_anonim' => true,
+                ]);
+
+                return $user;
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Formulir terkirim dua kali: keduanya lolos validasi, tetapi yang pertama sudah tersimpan.
+            return redirect()->route('login')->withInput(['email' => $data['email']])->withErrors([
+                'email' => 'Email ini baru saja terdaftar. Jika itu Anda, silakan masuk dengan kata sandi yang baru dibuat.',
+            ]);
+        }
 
         Auth::login($user);
 

@@ -28,6 +28,10 @@ abstract class JadwalKonselingRequest extends FormRequest
         }
 
         foreach (['waktu_mulai', 'waktu_selesai'] as $field) {
+            if (is_array($this->input($field))) {
+                continue; // ditolak oleh rules()
+            }
+
             $value = trim((string) $this->input($field, ''));
             if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) === 1) {
                 $updates[$field] = $value.':00';
@@ -36,7 +40,7 @@ abstract class JadwalKonselingRequest extends FormRequest
             }
         }
 
-        if ($this->has('lokasi_atau_tautan')) {
+        if ($this->has('lokasi_atau_tautan') && ! is_array($this->input('lokasi_atau_tautan'))) {
             $lokasi = trim((string) $this->input('lokasi_atau_tautan', ''));
             $updates['lokasi_atau_tautan'] = $lokasi === '' ? null : $lokasi;
         }
@@ -54,8 +58,8 @@ abstract class JadwalKonselingRequest extends FormRequest
         return [
             'konselor_id' => ['required', 'integer', 'exists:konselor,konselor_id'],
             'tanggal' => ['required', 'date'],
-            'waktu_mulai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
-            'waktu_selesai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
+            'waktu_mulai' => ['bail', 'required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
+            'waktu_selesai' => ['bail', 'required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
             'metode' => ['required', Rule::in(array_keys(JadwalKonseling::METODE_OPTIONS))],
             'lokasi_atau_tautan' => ['nullable', 'string', 'max:500'],
         ];

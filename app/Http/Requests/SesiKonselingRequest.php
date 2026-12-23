@@ -23,8 +23,8 @@ abstract class SesiKonselingRequest extends FormRequest
     protected function aturanCatatan(): array
     {
         return [
-            'catatan' => ['required', 'string', 'min:10'],
-            'hasil' => ['required', 'string', 'min:10'],
+            'catatan' => ['required', 'string', 'min:10', 'max:10000'],
+            'hasil' => ['required', 'string', 'min:10', 'max:10000'],
         ];
     }
 
@@ -36,8 +36,10 @@ abstract class SesiKonselingRequest extends FormRequest
         return [
             'catatan.required' => 'Catatan sesi konseling wajib diisi.',
             'catatan.min' => 'Catatan sesi konseling minimal 10 karakter.',
+            'catatan.max' => 'Catatan sesi konseling maksimal 10.000 karakter.',
             'hasil.required' => 'Rekomendasi / hasil tindak lanjut wajib diisi.',
             'hasil.min' => 'Rekomendasi / hasil tindak lanjut minimal 10 karakter.',
+            'hasil.max' => 'Rekomendasi / hasil tindak lanjut maksimal 10.000 karakter.',
         ];
     }
 }
