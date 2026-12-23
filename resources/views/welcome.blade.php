@@ -266,41 +266,46 @@
     </section>
 
     {{-- SECTION 5: PERTANYAAN UMUM (PUTIH) --}}
+    @php
+        $pertanyaanUmum = [
+            'Apakah saya harus menggunakan nama asli?' => 'Tidak. Anda cukup memakai alias. Akun Pelapor tetap diperlukan agar Anda dapat memantau status dan menerima pemberitahuan, sementara mode anonim menyembunyikan identitas Anda dari konselor.',
+            'Bagaimana jika saya belum memiliki bukti?' => 'Lampiran tidak wajib. Anda tetap dapat menyampaikan laporan.',
+            'Apakah laporan langsung diteruskan ke pihak lain?' => 'Tidak secara otomatis. Rencana tindak lanjut dibahas dengan Anda.',
+            'Bagaimana jika kode laporan hilang?' => 'Laporan yang Anda buat dari akun tersimpan di dashboard, sehingga tetap dapat dibuka meski kode lupa. Kode dipakai untuk membuka laporan lewat halaman lacak tanpa login, jadi simpan dengan aman.',
+        ];
+    @endphp
     <section class="w-full bg-white py-16 sm:py-20">
-        <div class="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div class="lg:col-span-5 space-y-1">
-                <h2 class="text-2xl font-bold text-neutral-900 tracking-tight">Pertanyaan umum</h2>
-                <p class="text-xs text-neutral-600">Informasi sebelum melapor.</p>
+        <div class="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+            {{-- Di HP pembungkus dilebur supaya kotak bantuan tampil setelah daftar pertanyaan. --}}
+            <div class="contents lg:block lg:col-span-5 lg:sticky lg:top-28 lg:space-y-6">
+                <div class="order-1 space-y-1">
+                    <h2 class="text-2xl font-bold text-neutral-900 tracking-tight">Pertanyaan umum</h2>
+                    <p class="text-sm text-neutral-600">Informasi sebelum melapor.</p>
+                </div>
+
+                <div class="order-3 rounded-xl bg-surface p-6 space-y-4">
+                    <div class="space-y-1">
+                        <h3 class="text-sm font-semibold text-neutral-900">Masih ada pertanyaan?</h3>
+                        <p class="text-sm text-neutral-600 leading-relaxed">
+                            Temukan jawaban lain tentang akun, pelaporan, dan privasi. Anda tidak perlu masuk ke akun.
+                        </p>
+                    </div>
+                    <x-button :href="route('faq.index')" variant="secondary">Buka Pusat Bantuan</x-button>
+                </div>
             </div>
 
-            <div class="lg:col-span-7 space-y-6">
-                <div class="space-y-1 border-b border-neutral-200 pb-5">
-                    <h3 class="text-sm font-semibold text-neutral-900">Apakah saya harus menggunakan nama asli?</h3>
-                    <p class="text-xs text-neutral-600 leading-relaxed">
-                        Tidak. Anda cukup memakai alias. Akun Pelapor tetap diperlukan agar Anda dapat memantau status dan menerima pemberitahuan, sementara mode anonim menyembunyikan identitas Anda dari konselor.
-                    </p>
-                </div>
-
-                <div class="space-y-1 border-b border-neutral-200 pb-5">
-                    <h3 class="text-sm font-semibold text-neutral-900">Bagaimana jika saya belum memiliki bukti?</h3>
-                    <p class="text-xs text-neutral-600 leading-relaxed">
-                        Lampiran tidak wajib. Anda tetap dapat menyampaikan laporan.
-                    </p>
-                </div>
-
-                <div class="space-y-1 border-b border-neutral-200 pb-5">
-                    <h3 class="text-sm font-semibold text-neutral-900">Apakah laporan langsung diteruskan ke pihak lain?</h3>
-                    <p class="text-xs text-neutral-600 leading-relaxed">
-                        Tidak secara otomatis. Rencana tindak lanjut dibahas dengan Anda.
-                    </p>
-                </div>
-
-                <div class="space-y-1">
-                    <h3 class="text-sm font-semibold text-neutral-900">Bagaimana jika kode laporan hilang?</h3>
-                    <p class="text-xs text-neutral-600 leading-relaxed">
-                        Laporan yang Anda buat dari akun tersimpan di dashboard, sehingga tetap dapat dibuka meski kode lupa. Kode dipakai untuk membuka laporan lewat halaman lacak tanpa login, jadi simpan dengan aman.
-                    </p>
-                </div>
+            <div class="order-2 lg:col-span-7 divide-y divide-neutral-200 border-y border-neutral-200">
+                @foreach ($pertanyaanUmum as $pertanyaan => $jawaban)
+                    <details class="group" @if ($loop->first) open @endif>
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 [&::-webkit-details-marker]:hidden">
+                            <h3 class="text-base font-semibold text-neutral-900">{{ $pertanyaan }}</h3>
+                            <svg class="h-5 w-5 shrink-0 text-neutral-600 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                            </svg>
+                        </summary>
+                        <p class="pb-5 pr-9 text-sm text-neutral-600 leading-relaxed">{{ $jawaban }}</p>
+                    </details>
+                @endforeach
             </div>
         </div>
     </section>
