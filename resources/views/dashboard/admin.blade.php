@@ -67,7 +67,7 @@
                 @if ($menungguVerifikasi > 0)
                     <p class="mt-4 text-xs leading-relaxed text-neutral-600">
                         {{ $menungguVerifikasi }} laporan menunggu verifikasi Anda.
-                        <a href="{{ route('admin.penanganan-kasus.create') }}" class="font-medium text-neutral-800 hover:text-neutral-900 hover:underline">Tugaskan konselor &rarr;</a>
+                        <a href="{{ route('admin.penanganan-kasus.index') }}" class="font-medium text-neutral-800 hover:text-neutral-900 hover:underline">Tinjau laporan &rarr;</a>
                     </p>
                 @endif
             </div>
@@ -150,8 +150,8 @@
                                                     Lihat penanganan
                                                 </a>
                                             @else
-                                                <a href="{{ route('admin.penanganan-kasus.create') }}" class="text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:underline">
-                                                    Tugaskan konselor
+                                                <a href="{{ route('admin.laporan.show', $laporan) }}" class="text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:underline">
+                                                    Tinjau laporan
                                                 </a>
                                             @endif
                                         </td>
