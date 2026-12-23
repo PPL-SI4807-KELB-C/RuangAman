@@ -7,8 +7,10 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 /**
@@ -73,6 +75,28 @@ class LupaPasswordTest extends TestCase
             ->assertSessionHas('success', self::PESAN_UMUM);
 
         Notification::assertNothingSent();
+    }
+
+    public function test_gagal_kirim_email_tidak_menjadi_500_dan_pesannya_tetap_sama(): void
+    {
+        // Port tertutup: pengiriman SMTP sungguhan gagal. Dulu hanya email terdaftar yang
+        // berujung HTTP 500, sehingga formulir ini bisa dipakai menebak akun.
+        config([
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.host' => '127.0.0.1',
+            'mail.mailers.smtp.port' => 1,
+        ]);
+        Exceptions::fake();
+
+        foreach ([$this->pelapor()->email, 'tidak.ada@ruangaman.test'] as $email) {
+            $this->from(route('password.request'))
+                ->post(route('password.email'), ['email' => $email])
+                ->assertRedirect(route('password.request'))
+                ->assertSessionHas('success', self::PESAN_UMUM);
+        }
+
+        Exceptions::assertReported(TransportException::class);
+        Exceptions::assertReportedCount(1);
     }
 
     public function test_akun_nonaktif_tidak_menerima_email_tetapi_pesannya_sama(): void
