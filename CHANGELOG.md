@@ -4,6 +4,15 @@ Semua perubahan tercatat dalam format standar changelog
 
 ---
 
+## [1.0.1] - 2026-12-23
+
+### Diperbaiki (Fixed)
+- Pendaftaran yang terkirim dua kali diarahkan ke halaman login, bukan HTTP 500 (PKBC-75).
+- Catatan dan hasil sesi konseling dibatasi 10.000 karakter (PKBC-75).
+- Parameter array pada filter dan formulir tidak lagi berujung HTTP 500 (PKBC-75).
+
+---
+
 ## [1.0.0] - 2026-12-23
 
 Rilis akhir proyek: seluruh PBI-01 s.d. PBI-18, fondasi bersama, dan integrasi. Ringkasan hasil ada di [Sprint 2 Review](docs/sprints/sprint-2-review.md).
