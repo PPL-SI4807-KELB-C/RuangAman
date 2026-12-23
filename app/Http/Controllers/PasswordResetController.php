@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\View\View;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * Lupa Password dan reset kata sandi lewat tautan email (UAT-006).
@@ -30,7 +31,12 @@ class PasswordResetController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        Password::sendResetLink(['email' => $data['email'], 'status' => 'aktif']);
+        try {
+            Password::sendResetLink(['email' => $data['email'], 'status' => 'aktif']);
+        } catch (TransportExceptionInterface $e) {
+            // Dicatat di log saja: menampilkan error di sini akan membocorkan bahwa email ini terdaftar.
+            report($e);
+        }
 
         return back()->with(
             'success',

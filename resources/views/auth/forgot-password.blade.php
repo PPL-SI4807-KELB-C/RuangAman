@@ -32,6 +32,10 @@
         </form>
     </x-card>
 
+    <p class="text-center text-xs leading-relaxed text-neutral-600">
+        Belum menerima email? Periksa folder spam, lalu coba lagi setelah 1 menit.
+    </p>
+
     <p class="text-center text-xs text-neutral-600">
         Ingat kata sandi Anda?
         <a href="{{ route('login') }}" class="font-semibold text-neutral-900 hover:underline">Kembali ke halaman masuk</a>

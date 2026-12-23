@@ -36,7 +36,28 @@ Alternatif database: **Aiven for MySQL** (paket Free).
    cache config/route/view → `migrate --force` → seed data awal **hanya jika** tabel `users` kosong.
 6. Buka `https://<nama-service>.onrender.com/up`. Jika tampil halaman sehat, deploy berhasil.
 
-## 3. Setelah online (wajib)
+## 3. Email untuk Lupa Password (Brevo, gratis 300 email/hari)
+
+Render Free memblokir port SMTP 25, 465, dan 587, jadi Gmail SMTP tidak bisa dipakai. Brevo menyediakan port 2525.
+
+1. Daftar di <https://www.brevo.com>, lalu verifikasi satu alamat pengirim di menu **Senders**.
+2. Buka **SMTP & API → SMTP**, catat *Login*, lalu buat **SMTP key** (bukan API key).
+3. Isi di Render → **Environment**:
+
+| Key | Nilai |
+|---|---|
+| `MAIL_MAILER` | `smtp` |
+| `MAIL_HOST` | `smtp-relay.brevo.com` |
+| `MAIL_PORT` | `2525` |
+| `MAIL_USERNAME` | *Login* SMTP dari Brevo |
+| `MAIL_PASSWORD` | SMTP key (rahasia, jangan di-commit) |
+| `MAIL_FROM_ADDRESS` | alamat pengirim yang sudah diverifikasi |
+| `MAIL_FROM_NAME` | `RuangAman` |
+
+4. Pastikan `APP_URL` berisi URL publik, lalu uji dari `/lupa-password` dengan akun yang emailnya sungguhan
+   (akun `@ruangaman.test` tidak punya kotak masuk). Jika gagal kirim, penyebabnya tercatat di tab **Logs**.
+
+## 4. Setelah online (wajib)
 
 - **Ganti password akun demo** (`admin@ruangaman.test`, `konselor@…`, `pelapor@…`), karena password bawaannya `password`.
 - Setiap kali push ke branch yang dipilih, Render akan deploy ulang otomatis.

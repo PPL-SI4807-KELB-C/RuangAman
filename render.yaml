@@ -43,3 +43,18 @@ services:
         value: database
       - key: QUEUE_CONNECTION
         value: sync
+      # Email (Lupa Password) lewat Brevo. Render Free memblokir port 25, 465, dan 587, jadi pakai 2525.
+      - key: MAIL_MAILER
+        value: smtp
+      - key: MAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: MAIL_PORT
+        value: "2525"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: RuangAman
