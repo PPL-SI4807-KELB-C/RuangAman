@@ -9,6 +9,8 @@
 [![Database: MySQL 8.x](https://img.shields.io/badge/Database-MySQL%208.x-orange.svg)](https://mysql.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+**Aplikasi online:** <https://ruangaman.onrender.com> (server gratis, akses pertama setelah lama tidak dipakai bisa butuh sekitar 1 menit)
+
 ---
 
 ## 📌 Daftar Isi
@@ -42,7 +44,7 @@ Kekerasan Berbasis Gender (KBG) di Indonesia masih menghadapi tantangan besar: k
 
 | Domain | Fitur & Deskripsi |
 | :--- | :--- |
-| **Keamanan & Akun** | Registrasi dengan alias/pseudonim, email terenkripsi untuk notifikasi, Role-Based Access Control (Admin, Konselor, Pelapor), dan tombol Keluar Cepat. |
+| **Keamanan & Akun** | Registrasi dengan alias/pseudonim, pembatasan percobaan login, atur ulang kata sandi lewat email, Role-Based Access Control (Admin, Konselor, Pelapor), dan tombol Keluar Cepat. |
 | **Pelaporan Kasus** | Form pengaduan terstruktur, kategori kekerasan tetap, lokasi teks bebas, upload berkas bukti ke penyimpanan privat, dan pembuatan kode lacak unik otomatis. |
 | **Penanganan Kasus** | Alur verifikasi status laporan terpusat, penugasan kasus ke konselor terdaftar, dan audit trail log penanganan (terkunci otomatis). |
 | **Layanan Konseling** | Direktori profil konselor/psikolog, manajemen slot jadwal online/offline, pendaftaran jadwal, dan rekap hasil sesi konseling. |
@@ -61,7 +63,7 @@ Aplikasi RuangAman dikembangkan dengan arsitektur **Monolit Modular MVC (Model-V
 [ Klien / Browser ] (Blade View + Tailwind CSS + Alpine.js + Chart.js)
         │
         ▼ HTTPS
-[ Web Server ] (Nginx / Apache + PHP-FPM)
+[ Web Server ] (Apache + PHP, container Docker)
         │
         ▼
 [ Laravel 13.x Framework ]
@@ -81,7 +83,9 @@ Aplikasi RuangAman dikembangkan dengan arsitektur **Monolit Modular MVC (Model-V
 - **Frontend**: Blade Templating, Tailwind CSS v3/v4, Alpine.js, Chart.js
 - **Database**: MySQL 8.x (InnoDB)
 - **Queue & Mailer**: Database Queue Driver, SMTP (Mailtrap di environment lokal/testing)
-- **Testing**: PHPUnit / Pest Framework
+- **Testing**: PHPUnit (unit dan feature), Laravel Dusk (E2E browser)
+- **CI & Keamanan**: GitHub Actions (pengujian otomatis), Trivy (pemindaian kerentanan dan secret)
+- **Deployment**: Docker di Render, database TiDB Cloud (lihat [DEPLOY.md](docs/DEPLOY.md))
 
 ---
 
@@ -116,9 +120,9 @@ Pengembangan mengikuti metodologi **Scrum** dalam 2 Sprint sesuai kalender perku
 * Penugasan & Status Kasus Inti        * Pengujian E2E, UAT, Deployment & Demo
 ```
 
-- **Sprint 1 (Week 6 – 10: 19 Oktober – 22 November 2026)**:
+- **Sprint 1 (Week 6 – 10: 19 Oktober – 22 November 2026)** — ✅ **Selesai** (11 dari 11 issue Jira berstatus Done; lihat [Sprint 1 Review](docs/sprints/sprint-1-review.md)):
   - Fokus: PBI Fondasi Bersama, PBI-01, PBI-02, PBI-03, PBI-04, PBI-07, PBI-10, PBI-11, PBI-13, PBI-16, PBI-17.
-- **Sprint 2 (Week 11 – 16: 23 November 2026 – 3 Januari 2027)**:
+- **Sprint 2 (Week 11 – 16: 23 November 2026 – 3 Januari 2027)** — ✅ **Pengembangan selesai** (git freeze 23 Desember 2026; lihat [Sprint 2 Review](docs/sprints/sprint-2-review.md) dan [Sprint 2 Planning](docs/sprints/sprint-2-planning.md)):
   - Fokus: PBI-05, PBI-06, PBI-08, PBI-09, PBI-12, PBI-14, PBI-15, PBI-18, dan PBI Tim Integrasi Bersama.
 
 ---
@@ -143,20 +147,33 @@ Basis data RuangAman dirancang dengan prinsip **independensi modul**: *setiap PB
 - PHP >= 8.3 (dengan ekstensi `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `curl`, `fileinfo`)
 - Composer >= 2.x
 - Node.js >= 20.x & NPM
-- MySQL >= 8.0
+- TiDB Cloud (Sudah disetup dan tersambung terpusat, sertifikat SSL `cacert.pem` sudah tersedia di root repository)
 
 ### Langkah Instalasi
-1. **Clone Repository**:
+1. **Clone Repository & Checkout Branch**:
    ```bash
-   git clone https://github.com/<org-name>/RuangAman.git
+   git clone https://github.com/PPL-SI4807-KELB-C/RuangAman.git
    cd RuangAman
+   git checkout develop
    ```
 
-2. **Setup File Environment**:
+2. **Setup File Environment (.env)**:
+   Salin `.env.example` ke `.env`:
    ```bash
    copy .env.example .env
    ```
-   Sesuaikan konfigurasi database (`DB_DATABASE=ruangaman`, `DB_USERNAME`, `DB_PASSWORD`) dan driver email di `.env`.
+   Isi konfigurasi database dengan kredensial TiDB Cloud (yang telah dibagikan di grup WhatsApp):
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=gateway01.ap-southeast-1.prod.aws.tidbcloud.com
+   DB_PORT=4000
+   DB_DATABASE=ruangaman
+   DB_USERNAME=<ISI_USERNAME_DARI_GRUP_WA>
+   DB_PASSWORD=<ISI_PASSWORD_DARI_GRUP_WA>
+   MYSQL_ATTR_SSL_CA=cacert.pem
+   ```
+   > [!IMPORTANT]
+   > Berkas sertifikat SSL `cacert.pem` sudah tersedia di root repository. Pastikan baris `MYSQL_ATTR_SSL_CA=cacert.pem` ada di `.env` agar koneksi TLS/SSL ke TiDB Cloud berhasil.
 
 3. **Install Dependensi Backend & Frontend**:
    ```bash
@@ -169,27 +186,44 @@ Basis data RuangAman dirancang dengan prinsip **independensi modul**: *setiap PB
    php artisan key:generate
    ```
 
-5. **Migrasi Database & Seeding Data Awal**:
+5. **Sinkronisasi Database**:
+   > [!WARNING]
+   > **JANGAN jalankan `php artisan migrate:fresh`!** TiDB Cloud merupakan shared database yang dipakai bersama oleh seluruh anggota tim. Menjalankan `fresh` akan menghapus data tabel rekan lain.
+   > 
+   > Cukup jalankan migrasi biasa jika ada tabel/migrasi baru:
    ```bash
-   php artisan migrate --seed
+   php artisan migrate
    ```
-   *Seeder akan membuat akun default untuk Admin Kasus, Konselor, dan Pelapor contoh beserta data referensi awal.*
 
-6. **Tautkan Storage Berkas**:
+6. **Akun Pengujian**:
+   `DatabaseSeeder` membuat akun contoh untuk peran Admin Kasus, Konselor, dan Pelapor pada database lokal yang kosong. Akun ini hanya untuk pengembangan dan pengujian. Kredensial untuk demo dibagikan langsung oleh tim dan tidak disimpan di repository.
+
+7. **Tautkan Storage Berkas**:
    ```bash
    php artisan storage:link
    ```
 
-7. **Jalankan Aplikasi**:
-   Jalankan server aplikasi di satu terminal:
+8. **Build / Jalankan Asset Frontend**:
+   Jalankan kompilasi Vite:
+   ```bash
+   npm run build
+   # atau untuk mode development (hot reload):
+   npm run dev
+   ```
+
+9. **Jalankan Server Lokal**:
    ```bash
    php artisan serve
    ```
-   Dan jalankan kompilasi asset frontend di terminal lainnya:
-   ```bash
-   npm run dev
-   ```
    Buka browser di `http://127.0.0.1:8000`.
+
+### Menjalankan Pengujian
+
+```bash
+php artisan test
+```
+
+Pengujian memakai SQLite in-memory, jadi tidak menyentuh database bersama. Untuk pengujian E2E dengan Laravel Dusk, ikuti [Panduan Dusk](docs/panduan-dusk.md).
 
 ---
 
@@ -201,7 +235,7 @@ Untuk mencegah konflik merge antar enam anggota:
    - `develop`: Tempat integrasi sprint aktif.
    - `feature/PBI-<nomor>-<nama-fitur>`: Branch pengerjaan fitur individu (contoh: `feature/PBI-16-laporan-kasus`).
    - `bugfix/<nama-perbaikan>`: Branch perbaikan issue.
-2. **Commit Convention**: Mengikuti *Conventional Commits* (contoh: `feat(PBI-16): implement case report submission form with anonymous toggle`).
+2. **Commit Convention**: Mengikuti *Conventional Commits* (contoh: `[PKBC-24] feat(PBI-16): implement case report submission form with anonymous toggle`). Sertakan issue key Jira `PKBC-<angka>` di branch, commit, dan judul PR; lihat [Panduan Commit Jira](docs/panduan-commit-jira.md).
 3. **Pull Request (PR)**:
    - Setiap PR wajib mencantumkan referensi PBI, deskripsi perubahan, checklist pengujian, dan disetujui minimal 1 reviewer sebelum di-merge ke `develop`.
    - Lihat panduan lengkap di [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -216,6 +250,12 @@ Untuk mencegah konflik merge antar enam anggota:
 - [Arsitektur Sistem & Workflow Persetujuan (docs/architecture/)](docs/architecture/system-architecture.md)
 - [Kamus Data & Skema ERD 26 Tabel (docs/database/)](docs/database/data-dictionary.md)
 - [Detail Pembagian PBI & Jadwal Sprint (docs/sprints/)](docs/sprints/sprint-backlog.md)
+- [Sprint 1 Review: hasil, bukti pengujian, dan catatan perbaikan](docs/sprints/sprint-1-review.md)
+- [Sprint 2 Planning: backlog, status awal, dan Definition of Done](docs/sprints/sprint-2-planning.md)
+- [Sprint 2 Review: hasil PBI, pengujian, dan defect](docs/sprints/sprint-2-review.md)
+- [Panduan Deployment (docs/DEPLOY.md)](docs/DEPLOY.md)
+- [Panduan Pengujian E2E (docs/panduan-dusk.md)](docs/panduan-dusk.md)
+- [Riwayat Perubahan (CHANGELOG.md)](CHANGELOG.md)
 - [Artefak Desain: Use Case, ERD, Class Diagram & Mockup (docs/design/)](docs/design/index.md)
 - [Catatan Deviasi & Keputusan Skema (kamus data, Bagian 4)](docs/database/data-dictionary.md#4-catatan-deviasi-yang-disepakati)
 

@@ -81,16 +81,6 @@ class DatabaseSeeder extends Seeder
         'Ditolak' => 'Laporan tidak valid atau tidak dapat diproses.',
     ];
 
-    /**
-     * @var list<string>
-     */
-    private const KATEGORI_ARTIKEL = [
-        'Pencegahan',
-        'Pemulihan',
-        'Hukum dan Hak Korban',
-        'Kesehatan Mental',
-    ];
-
     public function run(): void
     {
         $roles = $this->seedRoles();
@@ -98,6 +88,16 @@ class DatabaseSeeder extends Seeder
         $this->seedStatusKasus();
         $this->seedKategoriArtikel();
         $this->seedAkunDemo($roles);
+        $this->call(KonselorSeeder::class);
+        $this->call(KegiatanEdukasiSeeder::class);
+        $this->call(HalamanInformasiSeeder::class);
+        $this->call(GlosariumKbgSeeder::class);
+        $this->call(PengumumanSeeder::class);
+        $this->call(ArtikelSeeder::class);
+        $this->call(InstansiBantuanSeeder::class);
+        $this->call(LayananKontakBantuanSeeder::class);
+        $this->call(FaqSeeder::class);
+        $this->call(NotifikasiSeeder::class);
     }
 
     /**
@@ -148,22 +148,12 @@ class DatabaseSeeder extends Seeder
 
     private function seedStatusKasus(): void
     {
-        foreach (self::STATUS_KASUS as $namaStatus => $keterangan) {
-            DB::table('status_kasus')->updateOrInsert(
-                ['nama_status' => $namaStatus],
-                ['deskripsi' => $keterangan, 'created_at' => now(), 'updated_at' => now()]
-            );
-        }
+        $this->call(StatusKasusSeeder::class);
     }
 
     private function seedKategoriArtikel(): void
     {
-        foreach (self::KATEGORI_ARTIKEL as $namaKategori) {
-            DB::table('kategori_artikel')->updateOrInsert(
-                ['nama_kategori' => $namaKategori],
-                ['deskripsi' => null, 'created_at' => now(), 'updated_at' => now()]
-            );
-        }
+        $this->call(KategoriArtikelSeeder::class);
     }
 
     /**

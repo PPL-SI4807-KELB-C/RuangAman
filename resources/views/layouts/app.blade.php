@@ -5,105 +5,172 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', config('app.name'))</title>
-    <meta name="description" content="RuangAman — Pelaporan, konseling, dan penanganan kekerasan berbasis gender dengan aman dan anonim.">
+    <title>@yield('title', 'RuangAman — Layanan Pelaporan Kekerasan Berbasis Gender')</title>
+    <meta name="description" content="RuangAman — Layanan pelaporan, konseling, dan penanganan kekerasan berbasis gender dengan aman dan terjaga.">
 
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#15803d">
+
+    {{-- Animasi hanya aktif bila pengguna tidak meminta "kurangi gerakan" dan bukan browser otomatis (Dusk). --}}
+    <script>
+        if (!navigator.webdriver && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.documentElement.classList.add('ra-anim');
+        }
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased" x-data="{ mobileMenuOpen: false }">
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-brand-600 focus:text-white focus:px-3 focus:py-2 focus:rounded">
-        Langsung ke konten utama
-    </a>
+<body class="min-h-screen bg-white text-neutral-900 antialiased font-sans selection:bg-neutral-200" x-data="quickExit('{{ route('logout') }}')" @keydown.escape.window="handleEscape()">
+    <div class="ra-progres-scroll" aria-hidden="true"></div>
 
-    <x-quick-exit />
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded focus:bg-neutral-900 focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-white">Lompat ke konten utama</a>
 
-    <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-            <a href="{{ url('/') }}" class="flex items-center gap-2 text-brand-700 hover:text-brand-800" aria-label="RuangAman Beranda">
-                <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path d="M12 3l7 4v6c0 5.55-3.84 10.74-9 12-5.16-1.26-9-6.45-9-12V7l7-4z" />
-                    <path d="M9 12l2 2 4-4" />
-                </svg>
-                <span class="text-lg font-bold tracking-tight">RuangAman</span>
+
+    {{-- Modal konfirmasi global: dipakai semua tombol hapus/nonaktifkan di aplikasi --}}
+    <x-confirm-modal />
+
+    {{-- PKBC-66: pengguna yang login memakai sidebar kiri dengan submenu; tamu tetap memakai menu atas --}}
+    @php($varMenu = auth()->check() ? 'sidebarOpen' : 'mobileMenuOpen')
+    <div x-data="navSidebar()" class="@auth lg:flex @endauth">
+    @auth
+        @include('layouts.partials.sidebar')
+    @endauth
+    {{-- ra-konten-sidebar: di layar lebar, konten halaman rapat ke kiri (dekat sidebar), lihat app.css --}}
+    <div class="min-w-0 flex-1 @auth ra-konten-sidebar @endauth">
+
+    {{-- Banner keselamatan + kontak darurat (di kolom konten supaya sidebar tetap setinggi layar) --}}
+    <x-safety-banner />
+
+    {{-- Navigation Header (Figma Exact) --}}
+    <header class="w-full border-b border-neutral-200 bg-white sticky top-0 z-40" x-data="{ mobileMenuOpen: false }">
+        <div class="mx-auto max-w-screen-2xl flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6 py-4">
+            {{-- Logo --}}
+            <a href="{{ url('/') }}" class="@auth lg:hidden @endauth shrink-0 whitespace-nowrap rounded hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2" aria-label="RuangAman — beranda">
+                <x-logo />
             </a>
 
-            <nav class="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex" aria-label="Navigasi utama">
-                <a href="{{ url('/') }}" class="hover:text-brand-700">Beranda</a>
-                <a href="{{ route('laporan.create') }}" class="hover:text-brand-700">Pelaporan</a>
-                <a href="{{ route('lacak.form') }}" class="hover:text-brand-700">Pelacakan</a>
-                <a href="#" class="hover:text-brand-700">Edukasi</a>
-                <a href="#" class="hover:text-brand-700">Bantuan</a>
+            {{-- Center Navigation Links (tamu) --}}
+            @guest
+            <nav class="hidden min-[1360px]:flex items-center gap-4 text-sm font-medium text-neutral-600" aria-label="Navigasi utama">
+                <a href="{{ url('/') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors">Beranda</a>
+                <a href="{{ url('/#layanan') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors">Layanan</a>
+                <a href="{{ route('lacak.form') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('lacak.*') ? 'text-neutral-900 font-semibold' : '' }}">Lacak laporan</a>
+                <a href="{{ route('artikel.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('artikel.*') ? 'text-neutral-900 font-semibold' : '' }}">Artikel</a>
+                <a href="{{ route('kegiatan.index') }}" class="whitespace-nowrap hover:text-neutral-900 transition-colors {{ request()->routeIs('kegiatan.*') ? 'text-neutral-900 font-semibold' : '' }}">Kegiatan</a>
+<div class="relative shrink-0" x-data="{ lainnyaOpen: false }" @click.outside="lainnyaOpen = false" @keydown.escape.window="lainnyaOpen = false">
+                    <button type="button" @click="lainnyaOpen = !lainnyaOpen" :aria-expanded="lainnyaOpen.toString()"
+                        class="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-neutral-600 transition-colors hover:text-neutral-900 {{ request()->routeIs('instansi.publik', 'glosarium.*', 'pengumuman.*', 'faq.*') ? 'text-neutral-900 font-semibold' : '' }}">
+                        <span>Lainnya</span>
+                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                    <div x-show="lainnyaOpen" x-cloak x-transition class="absolute left-0 z-50 mt-2 w-56 rounded-xl border border-neutral-200/70 bg-white p-1.5 shadow-lg">
+                        <a href="{{ route('instansi.publik') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('instansi.publik') ? 'text-neutral-900 font-semibold' : '' }}">Instansi bantuan</a>
+                        <a href="{{ route('glosarium.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('glosarium.*') ? 'text-neutral-900 font-semibold' : '' }}">Glosarium</a>
+                        <a href="{{ route('pengumuman.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('pengumuman.*') ? 'text-neutral-900 font-semibold' : '' }}">Pengumuman</a>
+                        <a href="{{ route('faq.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 {{ request()->routeIs('faq.*') ? 'text-neutral-900 font-semibold' : '' }}">Pusat bantuan</a>
+                    </div>
+                </div>
+
             </nav>
+            @endguest
 
-            <div class="hidden items-center gap-3 md:flex">
+            {{-- Right Actions: Auth Status & Quick Exit Button --}}
+            <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
                 @auth
-                    <span class="text-sm text-slate-500">{{ Auth::user()->nama_tampilan }}</span>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <x-button type="submit" variant="secondary" size="sm">Keluar</x-button>
-                    </form>
+                    @can('kelola-notifikasi')
+                        {{-- PBI-18: Lonceng + panel notifikasi (dibaca di tempat, tanpa pindah halaman) --}}
+                        @include('notifikasi.partials.panel')
+                    @endcan
                 @else
-                    <x-button href="{{ route('login') }}" variant="ghost" size="sm">Masuk</x-button>
-                    <x-button href="{{ route('register') }}" variant="primary" size="sm">Daftar</x-button>
-                @endauth
-            </div>
-
-            <button type="button" class="rounded-md p-2 text-slate-600 hover:bg-slate-100 md:hidden" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen.toString()" aria-label="Buka menu">
-                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path x-show="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                    <path x-show="mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-        </div>
-
-        <div x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="border-t border-slate-100 bg-white md:hidden" x-cloak>
-            <div class="space-y-1 px-4 py-3">
-                <a href="{{ url('/') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Beranda</a>
-                <a href="{{ route('laporan.create') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Pelaporan</a>
-                <a href="{{ route('lacak.form') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Pelacakan</a>
-                <a href="#" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Edukasi</a>
-                <a href="#" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Bantuan</a>
-                @auth
-                    <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100 pt-2">
-                        @csrf
-                        <button type="submit" class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium text-safety-rose hover:bg-red-50">Keluar</button>
-                    </form>
-                @else
-                    <div class="flex flex-col gap-2 border-t border-slate-100 pt-3">
-                        <x-button href="{{ route('login') }}" variant="ghost" size="sm">Masuk</x-button>
-                        <x-button href="{{ route('register') }}" variant="primary" size="sm">Daftar</x-button>
+                    <div class="hidden sm:flex items-center gap-2 text-xs">
+                        <a href="{{ route('login') }}" class="text-neutral-700 hover:text-neutral-900 font-medium px-2 py-1">
+                            Masuk
+                        </a>
+                        <a href="{{ route('register') }}" class="rounded bg-neutral-900 hover:bg-neutral-800 text-white font-medium px-3 py-1.5 transition-colors">
+                            Daftar
+                        </a>
                     </div>
                 @endauth
+
+                {{-- Tombol Darurat Keluar Cepat (FR-28) --}}
+                <x-quick-exit />
+
+                {{-- Mobile Menu Toggle --}}
+                <button type="button" class="relative rounded-md p-2 text-neutral-600 hover:bg-neutral-100 @auth lg:hidden @else min-[1360px]:hidden @endauth" @click="{{ $varMenu }} = !{{ $varMenu }}" :aria-expanded="{{ $varMenu }}.toString()" @auth aria-controls="sidebar-navigasi" @endauth aria-label="Buka menu">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path x-show="!{{ $varMenu }}" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        <path x-show="{{ $varMenu }}" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
             </div>
         </div>
+
+        {{-- Mobile Menu (tamu) --}}
+        @guest
+        <div x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="border-t border-neutral-100 bg-white min-[1360px]:hidden" x-cloak>
+            <div class="space-y-1 px-4 py-3">
+                <a href="{{ url('/') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Beranda</a>
+                <a href="{{ url('/#layanan') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Layanan</a>
+                <a href="{{ route('lacak.form') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Lacak laporan</a>
+                <a href="{{ route('artikel.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Artikel</a>
+                <a href="{{ route('kegiatan.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Kegiatan</a>
+                <a href="{{ route('instansi.publik') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Instansi bantuan</a>
+                <a href="{{ route('glosarium.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Glosarium</a>
+                <a href="{{ route('pengumuman.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Pengumuman</a>
+                <a href="{{ route('faq.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Pusat bantuan</a>
+
+                <div class="flex flex-col gap-2 border-t border-neutral-200/70 pt-3">
+                    <a href="{{ route('login') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">Masuk</a>
+                    <a href="{{ route('register') }}" class="block rounded-lg px-3 py-2 text-sm font-medium bg-neutral-900 text-white hover:bg-neutral-800 text-center">Daftar</a>
+                </div>
+            </div>
+        </div>
+        @endguest
     </header>
 
-    <main id="main-content" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    {{-- Main Content Slot --}}
+    <main id="main-content" class="w-full">
         @if (session('success'))
-            <x-alert variant="success" class="mb-4">
-                {{ session('success') }}
-            </x-alert>
+            <div class="mx-auto max-w-6xl px-4 sm:px-6 pt-6">
+                <x-alert variant="success" role="status">{{ session('success') }}</x-alert>
+            </div>
         @endif
         @if (session('error'))
-            <x-alert variant="danger" class="mb-4">
-                {{ session('error') }}
-            </x-alert>
+            <div class="mx-auto max-w-6xl px-4 sm:px-6 pt-6">
+                <x-alert variant="danger">{{ session('error') }}</x-alert>
+            </div>
         @endif
         @if (session('status'))
-            <x-alert variant="info" class="mb-4">
-                {{ session('status') }}
-            </x-alert>
+            <div class="mx-auto max-w-6xl px-4 sm:px-6 pt-6">
+                <x-alert variant="info" role="status">{{ session('status') }}</x-alert>
+            </div>
         @endif
 
         @yield('content')
     </main>
 
-    <footer class="mt-auto border-t border-slate-200 bg-white py-8">
-        <div class="mx-auto max-w-7xl px-4 text-center text-sm text-slate-500 sm:px-6 lg:px-8">
-            <p class="font-medium text-slate-700">RuangAman</p>
-            <p class="mt-1">Pelaporan aman kekerasan berbasis gender sesuai UU TPKS & UU PDP.</p>
-            <p class="mt-3 text-xs">&copy; {{ date('Y') }} RuangAman. Dibangun oleh PPL-SI4807-KELB-C.</p>
+    {{-- Footer (Figma Exact) --}}
+    <footer class="w-full border-t border-neutral-200 bg-white py-12">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div>
+                <x-logo size="sm" />
+                <p class="text-xs text-neutral-600 mt-1">Pelaporan dan pendampingan kekerasan berbasis gender.</p>
+            </div>
+            <nav class="flex flex-wrap gap-x-5 gap-y-2 text-xs text-neutral-600" aria-label="Tautan informasi">
+                <a href="{{ route('halaman.show', 'tentang-ruangaman') }}" class="hover:text-neutral-900 hover:underline">Tentang</a>
+                <a href="{{ route('halaman.show', 'panduan-menggunakan-layanan') }}" class="hover:text-neutral-900 hover:underline">Panduan</a>
+                <a href="{{ route('halaman.show', 'kebijakan-privasi') }}" class="hover:text-neutral-900 hover:underline">Kebijakan privasi</a>
+                <a href="{{ route('instansi.publik') }}" class="hover:text-neutral-900 hover:underline">Instansi bantuan</a>
+                <a href="{{ route('faq.index') }}" class="hover:text-neutral-900 hover:underline">Pusat bantuan</a>
+            </nav>
         </div>
     </footer>
+    </div>
+    </div>
+
 </body>
 </html>
