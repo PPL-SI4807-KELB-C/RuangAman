@@ -19,6 +19,24 @@
         </x-button>
     </div>
 
+    @if ($laporanMenunggu->isNotEmpty())
+        <x-card>
+            <h2 class="text-sm font-semibold text-neutral-900">Menunggu verifikasi ({{ $laporanMenunggu->count() }})</h2>
+            <p class="mt-1 text-xs text-neutral-600">Tinjau laporan, lalu setujui dengan menugaskan petugas atau tolak dengan alasan.</p>
+            <ul class="mt-4 divide-y divide-neutral-200">
+                @foreach ($laporanMenunggu as $laporan)
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div class="min-w-0">
+                            <p class="break-words text-sm font-medium text-neutral-900">{{ Str::limit($laporan->judul, 60) }}</p>
+                            <p class="mt-0.5 text-xs text-neutral-600">{{ $laporan->kode_laporan }} &bull; Urgensi {{ $laporan->tingkat_urgensi }} &bull; {{ $laporan->created_at?->translatedFormat('d M Y') }}</p>
+                        </div>
+                        <x-button :href="route('admin.laporan.show', $laporan)" variant="secondary" size="sm">Tinjau</x-button>
+                    </li>
+                @endforeach
+            </ul>
+        </x-card>
+    @endif
+
     <!-- Filter Card -->
     <x-card>
         <form method="GET" action="{{ route('admin.penanganan-kasus.index') }}" class="grid grid-cols-1 gap-4 md:grid-cols-12">

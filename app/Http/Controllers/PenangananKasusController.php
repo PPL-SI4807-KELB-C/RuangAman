@@ -7,8 +7,10 @@ use App\Http\Requests\UpdatePenangananKasusRequest;
 use App\Models\LaporanKasus;
 use App\Models\PenangananKasus;
 use App\Models\User;
+use App\Services\AlurStatusLaporanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PenangananKasusController extends Controller
@@ -43,7 +45,15 @@ class PenangananKasusController extends Controller
 
         $daftarPetugas = $this->getPetugasList();
 
+        $laporanMenunggu = LaporanKasus::query()
+            ->whereHas('statusKasus', fn ($query) => $query->where('nama_status', 'Pending'))
+            ->with('penangananKasus')
+            ->oldest()
+            ->limit(20)
+            ->get();
+
         return view('penanganan-kasus.index', [
+            'laporanMenunggu' => $laporanMenunggu,
             'title' => 'Manajemen Penugasan Kasus - RuangAman',
             'penangananList' => $penangananList,
             'daftarPetugas' => $daftarPetugas,
@@ -63,6 +73,7 @@ class PenangananKasusController extends Controller
         // Ambil laporan yang belum memiliki penanganan kasus
         $laporanBelumDitugaskan = LaporanKasus::query()
             ->doesntHave('penangananKasus')
+            ->whereHas('statusKasus', fn ($query) => $query->whereIn('nama_status', ['Pending', 'Proses']))
             ->with('statusKasus')
             ->orderBy('created_at', 'desc')
             ->get();
@@ -80,11 +91,26 @@ class PenangananKasusController extends Controller
     /**
      * Menyimpan data penugasan kasus baru.
      */
-    public function store(StorePenangananKasusRequest $request): RedirectResponse
+    public function store(StorePenangananKasusRequest $request, AlurStatusLaporanService $alur): RedirectResponse
     {
         $this->authorize('create', PenangananKasus::class);
 
-        $penanganan = PenangananKasus::create($request->validated());
+        $laporan = LaporanKasus::query()->with('statusKasus')->findOrFail($request->validated('laporan_id'));
+
+        if (in_array($laporan->statusKasus?->nama_status, ['Selesai', 'Ditolak'], true)) {
+            return back()->withInput()->withErrors(['laporan_id' => 'Laporan yang sudah selesai atau ditolak tidak dapat ditugaskan.']);
+        }
+
+        $penanganan = DB::transaction(function () use ($request, $laporan, $alur) {
+            $penanganan = PenangananKasus::create($request->validated());
+
+            // Menugaskan petugas berarti laporan disetujui: Pending menjadi Proses (FR-15).
+            if ($laporan->isPending()) {
+                $alur->ubah($laporan, 'Proses', $request->user(), $request->validated('catatan'), $penanganan->petugas_id);
+            }
+
+            return $penanganan;
+        });
 
         return redirect()
             ->route('admin.penanganan-kasus.show', $penanganan)

@@ -177,6 +177,10 @@ Route::middleware(['auth', 'admin.kasus'])->prefix('admin')->name('admin.')->gro
         ->except(['show'])
         ->parameters(['status-kasus' => 'statusKasus']);
 
+    // FR-15: tinjau laporan masuk dan ubah statusnya lewat CaseApprovalService.
+    Route::get('laporan/{laporan}', [\App\Http\Controllers\Admin\VerifikasiLaporanController::class, 'show'])->whereNumber('laporan')->name('laporan.show');
+    Route::patch('laporan/{laporan}/status', [\App\Http\Controllers\Admin\VerifikasiLaporanController::class, 'update'])->whereNumber('laporan')->name('laporan.status');
+
     Route::resource('penanganan-kasus', PenangananKasusController::class)
         ->parameters(['penanganan-kasus' => 'penangananKasus']);
 
