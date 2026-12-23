@@ -17,7 +17,7 @@ class StoreSesiKonselingRequest extends SesiKonselingRequest
             $updates['konselor_id'] = $this->user()->konselor?->konselor_id;
         }
 
-        if ($this->has('jadwal_id') && trim((string) $this->input('jadwal_id')) === '') {
+        if ($this->has('jadwal_id') && ! is_array($this->input('jadwal_id')) && trim((string) $this->input('jadwal_id')) === '') {
             $updates['jadwal_id'] = null;
         }
 

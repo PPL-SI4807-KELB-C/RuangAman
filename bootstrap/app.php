@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Hosting (Render, Railway, dsb.) meneruskan permintaan lewat reverse proxy HTTPS.
         $middleware->trustProxies(at: '*');
 
+        $middleware->web(append: [\App\Http\Middleware\BuangKueriArray::class]);
+
         $middleware->alias([
             'admin.kasus' => \App\Http\Middleware\EnsureAdminKasus::class,
             'konselor' => \App\Http\Middleware\EnsureKonselor::class,

@@ -9,7 +9,7 @@ Dokumen ini merangkum hasil **PKBC Sprint 2** pada saat git freeze, 23 Desember 
 | Sprint (Jira) | PKBC Sprint 2 |
 | Sprint Goal | Menyelesaikan PBI lanjutan, integrasi lintas modul, pengujian E2E, dan UAT |
 | Status PBI | PBI-01 s.d. PBI-18, fondasi bersama, dan integrasi berstatus **Done** di Jira |
-| Pengujian otomatis | 386 tes PHPUnit lulus |
+| Pengujian otomatis | 391 tes PHPUnit lulus |
 | UAT | 65 skenario berstatus Passed |
 | Defect | 13 defect hasil UAT, seluruhnya ditutup |
 | Aplikasi | <https://ruangaman.onrender.com> |
@@ -37,6 +37,6 @@ Dokumen ini merangkum hasil **PKBC Sprint 2** pada saat git freeze, 23 Desember 
 
 ## 4. Keterbatasan yang diketahui
 
-- Email atur ulang kata sandi di hosting menunggu aktivasi akun penyedia email (PKBC-72). Alurnya sudah diuji dengan server SMTP lokal.
+- Email atur ulang kata sandi sudah terkirim dari hosting lewat Brevo (PKBC-72), dengan batas 300 email per hari pada paket gratis.
 - Penyimpanan berkas di server gratis bersifat sementara, sehingga lampiran laporan dapat hilang saat server dimulai ulang.
 - Server gratis tidur saat tidak dipakai, sehingga akses pertama lebih lambat.
